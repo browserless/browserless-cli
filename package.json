@@ -47,7 +47,7 @@
   "dependencies": {
     "commander": "^15.1.0",
     "string-width": "^9.0.0",
-    "ws": "^8.23.0"
+    "ws": "^8.23.1"
   },
   "optionalDependencies": {
     "@napi-rs/keyring": "^2.1.2"
