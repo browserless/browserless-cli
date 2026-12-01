@@ -70,6 +70,7 @@ export interface ProfileAuthState {
 export interface ProfileCaptureSettings {
   browser?: string;
   profile?: string;
+  profileDir?: string;
   excludeDomains?: string[];
   onlyDomains?: string[];
   keepDomains?: string[];

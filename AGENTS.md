@@ -39,8 +39,8 @@ src/
 ├── cli-utils/                      # Cross-command helpers used by commands/
 │   ├── client.ts                   # buildClient, addClientFlags, printJson,
 │   │                               #   parseNonNegativeInt, collectRepeated
-│   └── capture-runner.ts           # Shared capture flag wiring + runCapture()
-│                                   #   for upload/refresh/inspect
+│   ├── capture-runner.ts           # Shared runCapture() for upload/refresh/inspect
+│   └── source-picker.ts            # Numbered local browser profile prompt
 │
 ├── capture/                        # Layer 1 — local extraction pipeline
 │   ├── index.ts                    # Public: captureFromProfile() — copy → launch → cdp
@@ -129,6 +129,7 @@ The CLI is one half of a contract; the Browserless server is the other half and 
 export interface ProfileCaptureSettings {
   browser?: string;
   profile?: string;
+  profileDir?: string;
   excludeDomains?: string[]; // EFFECTIVE merged list, not the raw flags
   onlyDomains?: string[];
   keepDomains?: string[];
@@ -145,10 +146,12 @@ export interface ProfileAuthState {
 
 On `profile refresh` the capture flags are optional: the CLI fetches the profile first, merges the stored settings under any flags you pass (explicit flag wins, lists replace wholesale), and prints what it will run.
 
+The CLI stores typed selectors or fills omitted selectors from the picker. `profileDir` separately stores the exact captured folder. A refresh without `--profile` uses that folder without falling back to display names. With `profileDir` present, switching browsers drops the inherited directory, profile selector and password store. Without it, the legacy resolver applies.
+
 Two constraints ride on `ProfileCaptureSettings`:
 
 - **`excludeDomains` is the merged list**, built by `buildCaptureSettings(flags, result.diagnostics, verb)` — pass the diagnostics object, never `flags.excludeDomain`; the `Pick<CaptureDiagnostics, 'excludedDomains'>` parameter makes a bare array a compile error. On a refresh the CLI reads that stored list back itself (`mergeStoredSettings`) and suppresses the local config for the run, so the capture filters identically on a machine whose `excluded_domains` differs. Passing an explicit `--exclude-domain` **without** `--no-default-excludes` opts back out of that suppression, so the refreshing machine's own config is unioned in; the CLI says so on stderr. Passing both flags together suppresses the config and excludes only the listed patterns, which the CLI also states explicitly — the two facts are tracked separately because the post-merge `defaultExcludes` cannot distinguish them.
-- **Adding a member needs server support first.** The server validates request bodies strictly and rejects unknown keys, so a CLI that sends a member the server doesn't know makes every upload _and_ refresh fail with a 400. `rethrowCaptureSettingsSkew` in `src/api/upload.ts` turns that 400 into an actionable message instead of retrying without the key.
+- **Adding a member needs server support first.** The server validates request bodies strictly. Upload and refresh retry once without `profileDir` only when a 400 names that field. They warn if the retry succeeds. An unnamed unknown-property error still surfaces with deployment guidance.
 
 The server also validates the scalar members: it rejects control characters, `$`, a backtick, a backslash and `!`. A real Chrome profile can be called `Bob's $tuff`, so the CLI drops an offending member with a warning rather than failing the upload. Domain-list entries are restricted to `[A-Za-z0-9*._-]`.
 
@@ -158,7 +161,7 @@ The CLI narrows `ProfileIndexedDBEntry.{key,value}` to `unknown`. JSON round-tri
 
 The server enforces these limits. The CLI mirrors them client-side (`MAX_SETTINGS_*` in `src/cli-utils/capture-runner.ts`, `MAX_ORIGINS_PER_RUN` / `MAX_IDB_DATABASES` / `MAX_IDB_ENTRIES` in `src/capture/cdp.ts`) so a capture never fails at upload time over metadata:
 
-- Capture settings: at most 100 entries per domain list, 253 characters per domain, 255 characters per scalar member (browser / profile / passwordStore / cliVersion), 8 KB for the whole serialized object.
+- Capture settings: at most 100 entries per domain list, 253 characters per domain, 255 characters per scalar member (browser / profile / profileDir / passwordStore / cliVersion), 8 KB for the whole serialized object.
 - Captured state: 2 MB for the serialized state, 50 origins per capture, 5 IndexedDB databases per origin, 1000 entries per object store.
 - Profile names: at most 255 characters, matching `/^[^\s/?#]+$/`.
 
@@ -216,7 +219,7 @@ Design rules (most enforced by specs — the `cli.ts` hook wiring is covered ind
 
 ```text
 profile upload --browser chrome --profile Default --name my-profile
-  → resolveProfile()             [browsers/discover.ts]
+  → resolveProfile() / pickSourceProfile() [browsers/discover.ts, cli-utils/source-picker.ts] — asks in a terminal when --browser/--profile are omitted
   → ensureTermsAccepted()        [auth/disclaimer.ts]
   → buildTempUserDataDir()       [capture/copy-profile.ts] — filtered copy, strip Singletons; Windows cookie-DB lock gate first
   → launchBrowserWithPipe()      [capture/launch.ts]      — spawn user's binary, CDP on fd 3/4
@@ -362,9 +365,9 @@ Noun-first command tree. Reserved top-level nouns for future work: `session`, `b
 | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `profile list [--limit N] [--offset N]`                                               | List cloud profiles for the current token                                 |
 | `profile show <name>`                                                                 | Show one profile's metadata                                               |
-| `profile upload --browser <k> --profile <p> --name <n>`                               | Capture + POST /profile/upload (strict create)                            |
+| `profile upload --name <n> [--browser <k>] [--profile <p>]`                           | Capture + POST /profile/upload; source flags optional in a terminal       |
 | `profile refresh --name <n>` (capture flags optional — read from the stored settings) | GET /profile/:name, then capture + POST /profile/refresh (strict replace) |
-| `profile inspect --browser <k> --profile <p>`                                         | Capture + print summary, no upload (debugging)                            |
+| `profile inspect [--browser <k>] [--profile <p>]`                                     | Capture + print summary, no upload; source flags optional in a terminal   |
 | `profile launch --browser <k> --profile <p> [--headless]`                             | Spawn user's real browser interactively against real dir                  |
 | `profile rename <old> <new>`                                                          | → PUT /profile/:name                                                      |
 | `profile delete <name>`                                                               | → DELETE /profile/:name                                                   |

@@ -641,9 +641,13 @@ await check(
   async () => {
     const before = stub.profiles['capture-test'];
     const storedBefore = before._capturedBody?.captureSettings;
-    if (!storedBefore?.browser || !storedBefore?.profile) {
+    if (
+      !storedBefore?.browser ||
+      !storedBefore?.profile ||
+      !storedBefore?.profileDir
+    ) {
       throw new Error(
-        `precondition: stored settings lack browser/profile: ${JSON.stringify(storedBefore)}`,
+        `precondition: stored settings lack browser/profile/profileDir: ${JSON.stringify(storedBefore)}`,
       );
     }
     const beforeUpdatedAt = before.updatedAt;
@@ -663,7 +667,7 @@ await check(
     // print the header.
     for (const expected of [
       `--browser ${storedBefore.browser}`,
-      `--profile ${storedBefore.profile}`,
+      `Saved profile directory: ${JSON.stringify(storedBefore.profileDir)}`,
     ]) {
       if (!r.stderr.includes(expected)) {
         throw new Error(`stderr missing "${expected}":\n${r.stderr}`);
@@ -685,6 +689,11 @@ await check(
     if (sent?.browser !== storedBefore.browser) {
       throw new Error(
         `refresh stored browser ${JSON.stringify(sent?.browser)}, expected ${JSON.stringify(storedBefore.browser)}`,
+      );
+    }
+    if (sent.profileDir !== storedBefore.profileDir) {
+      throw new Error(
+        `refresh stored profileDir ${JSON.stringify(sent.profileDir)}, expected ${JSON.stringify(storedBefore.profileDir)}`,
       );
     }
     if (

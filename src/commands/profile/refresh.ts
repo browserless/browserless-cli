@@ -1,5 +1,9 @@
 import { Command } from 'commander';
 import {
+  loadSourceCandidates,
+  matchesBrowser,
+} from '../../browsers/discover.js';
+import {
   addClientFlags,
   buildClient,
   printJson,
@@ -37,9 +41,32 @@ const action = (opts: Options): Promise<void> =>
     // indistinguishable and the printout cannot tell whether the config was suppressed.
     const userOptedOut = opts.defaultExcludes === false;
     const flags = mergeStoredSettings(opts, existing.captureSettings);
-    printEffectiveSettings(flags, existing.captureSettings, { userOptedOut });
-
-    const result = await runCapture({ flags, requiresDisclaimer: true });
+    const stored = existing.captureSettings;
+    let changedBrowser = false;
+    if (stored?.profileDir !== undefined && opts.browser !== undefined) {
+      const candidates = await loadSourceCandidates(opts.browser, opts.profile);
+      changedBrowser = candidates.some(
+        (candidate) => !matchesBrowser(stored.browser ?? '', candidate),
+      );
+    }
+    if (changedBrowser) {
+      if (opts.profile === undefined) delete flags.profile;
+      if (opts.passwordStore === undefined) delete flags.passwordStore;
+    }
+    const profileDir =
+      !changedBrowser &&
+      opts.profile === undefined &&
+      flags.browser !== undefined
+        ? stored?.profileDir
+        : undefined;
+    printEffectiveSettings(flags, stored, { userOptedOut, profileDir });
+    const result = await runCapture({
+      flags:
+        profileDir === undefined ? flags : { ...flags, profile: profileDir },
+      requiresDisclaimer: true,
+      missingSource: changedBrowser ? 'flags' : 'stored-settings',
+      exactSource: profileDir !== undefined,
+    });
     setup.ready();
 
     process.stderr.write(
@@ -55,6 +82,7 @@ const action = (opts: Options): Promise<void> =>
         flags,
         result.diagnostics,
         'refresh',
+        result.source,
       ),
     });
 
