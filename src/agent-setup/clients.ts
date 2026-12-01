@@ -1,0 +1,59 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  versionArgs,
+  mcpConfigDeps,
+  type McpCommand,
+} from './client-process.js';
+
+export const AGENT_CLIENTS = [
+  'claude-code',
+  'codex',
+  'cursor',
+  'opencode',
+] as const;
+export type AgentClient = (typeof AGENT_CLIENTS)[number];
+
+const labels = {
+  'claude-code': 'Claude Code',
+  codex: 'Codex',
+  cursor: 'Cursor',
+  opencode: 'OpenCode',
+};
+export const clientLabel = (client: AgentClient): string => labels[client];
+
+const skillRoots = {
+  'claude-code': '.claude',
+  codex: '.agents',
+  cursor: '.cursor',
+  opencode: '.config/opencode',
+};
+export const skillDir = (client: AgentClient, home = os.homedir()): string =>
+  path.join(home, skillRoots[client], 'skills', 'browserless');
+
+export const cliClients = {
+  'claude-code': 'claude',
+  codex: 'codex',
+} satisfies Record<string, McpCommand>;
+
+export async function detectClients(
+  home = os.homedir(),
+): Promise<AgentClient[]> {
+  const installed = await Promise.all(
+    AGENT_CLIENTS.map(async (client) => {
+      if (client === 'claude-code' || client === 'codex') {
+        const result = await mcpConfigDeps
+          .run(cliClients[client], versionArgs, { inherit: false })
+          .catch(() => 'not-found' as const);
+        return result !== 'not-found' && result.code === 0;
+      }
+      return (
+        (
+          await fs.stat(path.join(home, skillRoots[client])).catch(() => null)
+        )?.isDirectory() ?? false
+      );
+    }),
+  );
+  return AGENT_CLIENTS.filter((_, i) => installed[i]);
+}

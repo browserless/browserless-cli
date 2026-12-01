@@ -15,13 +15,20 @@
  *
  * Exits non-zero on any failed assertion.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { runCli } from './lib/run-cli.mjs';
 import { createCheckHarness } from './lib/check.mjs';
+import { startStubAuthServer } from './lib/stub-auth-server.mjs';
 
 // ---------------------------------------------------------------------------
 // Stub Browserless server
@@ -668,6 +675,124 @@ await check('auth login (no arg) reads token from piped stdin', async () => {
   assertEq(status.status, 0);
   assertContains(status.stdout, 'token check:');
 });
+
+await check(
+  'auth login --no-browser validates and stores an OAuth account key',
+  async () => {
+    await run(['auth', 'logout']);
+    const oauth = await startStubAuthServer({ apiKey: VALID_TOKEN });
+    try {
+      let exchange;
+      const r = await run(
+        ['auth', 'login', '--no-browser', '--server', stub.url],
+        {
+          env: {
+            BROWSERLESS_MCP_URL: oauth.url,
+            BROWSERLESS_API_URL: oauth.url,
+          },
+          onChild(child) {
+            child.stdin.end();
+            let output = '';
+            child.stderr.on('data', (chunk) => {
+              output += chunk.toString();
+              const link = output
+                .split('\n')
+                .find((line) =>
+                  line.startsWith(`${oauth.url}/oauth/authorize?`),
+                );
+              if (link && output.endsWith('\n') && !exchange) {
+                exchange = fetch(link)
+                  .then(async (res) => {
+                    await res.text();
+                    return res.status;
+                  })
+                  .catch(() => 0);
+              }
+            });
+          },
+        },
+      );
+      assertEq(r.status, 0, r.stderr);
+      assertEq(await exchange, 200);
+      assertEq(
+        oauth.recorded.token.pkce,
+        oauth.recorded.authorize.code_challenge,
+      );
+      assertEq(oauth.recorded.token.hasClientSecret, false);
+      assertEq(oauth.recorded.register.token_endpoint_auth_method, 'none');
+      assertEq(`${r.stdout}${r.stderr}`.includes(VALID_TOKEN), false);
+      const status = await run(['auth', 'status', '--server', stub.url]);
+      assertMatches(status.stdout, /token check:\s+valid/);
+    } finally {
+      await oauth.close();
+    }
+  },
+);
+
+await check(
+  'init --agent cursor installs a URL-only server and skill',
+  async () => {
+    const r = await run(['init', '--agent', 'cursor', '--server', stub.url], {
+      env: {
+        BROWSERLESS_TOKEN: VALID_TOKEN,
+        BROWSERLESS_MCP_URL: 'https://mcp.browserless.io',
+      },
+      timeoutMs: 60_000,
+    });
+    assertEq(r.status, 0, r.stderr);
+    assertContains(r.stdout, 'Already signed in');
+    const config = JSON.parse(
+      readFileSync(path.join(tempHome, '.cursor', 'mcp.json'), 'utf8'),
+    );
+    assertEq(
+      JSON.stringify(config.mcpServers.browserless),
+      JSON.stringify({
+        url: 'https://mcp.browserless.io/mcp?mcpSource=cli-init',
+      }),
+    );
+    assertContains(
+      readFileSync(
+        path.join(tempHome, '.cursor', 'skills', 'browserless', 'SKILL.md'),
+        'utf8',
+      ),
+      'name: browserless',
+    );
+  },
+);
+
+await check(
+  'init --agent claude-code uses the user-scoped HTTP command',
+  async () => {
+    const bin = path.join(tempHome, 'bin');
+    mkdirSync(bin);
+    const windows = process.platform === 'win32';
+    const log = path.join(tempHome, 'claude-args');
+    writeFileSync(
+      path.join(bin, windows ? 'claude.cmd' : 'claude'),
+      windows
+        ? '@echo off\r\nif "%1"=="--version" exit /b 0\r\nif "%2"=="get" exit /b 1\r\necho %*>"%TEST_CLAUDE_LOG%"\r\n'
+        : '#!/bin/sh\ncase "$1 $2" in "--version ") exit 0;; "mcp get") exit 1;; esac\nprintf "%s\\n" "$*" > "$TEST_CLAUDE_LOG"\n',
+      { mode: 0o755 },
+    );
+    const r = await run(
+      ['init', '--agent', 'claude-code', '--server', stub.url],
+      {
+        env: {
+          PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+          TEST_CLAUDE_LOG: log,
+          BROWSERLESS_TOKEN: VALID_TOKEN,
+          BROWSERLESS_MCP_URL: 'https://mcp.browserless.io',
+        },
+        timeoutMs: 60_000,
+      },
+    );
+    assertEq(r.status, 0, r.stderr);
+    assertEq(
+      readFileSync(log, 'utf8').trim(),
+      'mcp add --transport http --scope user browserless https://mcp.browserless.io/mcp?mcpSource=cli-init',
+    );
+  },
+);
 
 // ---------------------------------------------------------------------------
 // Tier G — profile list / show / rename / delete (against stub)

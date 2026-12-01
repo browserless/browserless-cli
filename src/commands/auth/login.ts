@@ -1,9 +1,12 @@
 import { Command } from 'commander';
-import { resolveServer, persistToken } from '../../auth/store.js';
+import { resolveServer } from '../../auth/store.js';
 import { validateToken } from '../../api/auth.js';
+import {
+  signInAndStoreKey,
+  storeValidatedToken,
+} from '../../cli-utils/browser-sign-in.js';
 import { addServerOverrideFlags } from '../../cli-utils/client.js';
 import { PreconditionError } from '../../errors.js';
-import { recordToken } from '../../telemetry/token-cache.js';
 
 const readFromStdin = async (): Promise<string> => {
   const chunks: Buffer[] = [];
@@ -14,6 +17,7 @@ const readFromStdin = async (): Promise<string> => {
 interface Options {
   server?: string;
   region?: string;
+  browser?: boolean;
 }
 
 const action = async (
@@ -26,11 +30,9 @@ const action = async (
   });
   let token = tokenArg?.trim();
   if (!token) {
-    if (process.stdin.isTTY) {
-      throw new PreconditionError(
-        'Pass the token as an argument or pipe it via stdin: `echo $TOKEN | browserless auth login`',
-        'no-token',
-      );
+    if (process.stdin.isTTY || opts.browser === false) {
+      await signInAndStoreKey({ server, openBrowser: opts.browser !== false });
+      return;
     }
     token = await readFromStdin();
   }
@@ -46,25 +48,18 @@ const action = async (
     );
   }
 
-  // Record the validated token so the post-command telemetry flush attributes
-  // this login (the activation event). `login` doesn't go through resolveToken,
-  // so without this the activation funnel would be invisible.
-  recordToken({ token, server });
-
-  const { mode, warning } = await persistToken({ server, token });
-  console.log(
-    mode === 'keychain'
-      ? `✓ Token saved to OS keychain for ${server}`
-      : `✓ Token saved to ~/.browserless/config.json for ${server}`,
-  );
-  if (warning) console.log(`! ${warning}`);
+  await storeValidatedToken(server, token);
 };
 
 export const registerAuthLogin = (parent: Command): void => {
   const cmd = parent
     .command('login [token]')
     .description(
-      'Validate and persist an API token. Without an argument it is read from stdin — prefer that: an argument shows up in the process list for other local users and in shell history.',
+      'Sign in with your browser, or store a token passed on stdin or as an argument (visible in shell history and the process list).',
+    )
+    .option(
+      '--no-browser',
+      'Print the sign-in link instead of opening a browser',
     );
   addServerOverrideFlags(cmd).action(action);
 };

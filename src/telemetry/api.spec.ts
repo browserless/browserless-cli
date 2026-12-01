@@ -4,7 +4,8 @@ import http from 'node:http';
 import { AddressInfo } from 'node:net';
 import { startStubServer, StubServer } from '../test-helpers/stub-server.js';
 import { version } from '../version.js';
-import { isTrustedApiBase, postCliEvents } from './api.js';
+import { postCliEvents } from './api.js';
+import { isTrustedBrowserlessBase as isTrustedApiBase } from '../utils/browserless-hosts.js';
 
 const sampleEvent = {
   event_type: 'CLI Command Run',

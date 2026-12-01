@@ -5,6 +5,7 @@ import { registerProfile } from './commands/profile/index.js';
 import { registerAuth } from './commands/auth/index.js';
 import { registerConfig } from './commands/config/index.js';
 import { registerAgent } from './commands/agent/index.js';
+import { registerInit } from './commands/init/index.js';
 import { exitCodeFor, UserFacingError } from './errors.js';
 import * as telemetry from './telemetry/index.js';
 import { terminalSafe } from './utils/terminal.js';
@@ -19,6 +20,7 @@ registerProfile(program);
 registerAuth(program);
 registerConfig(program);
 registerAgent(program);
+registerInit(program);
 
 const isProfileTerms = (cmd: Command): boolean =>
   cmd.name() === 'terms' && cmd.parent?.name() === 'profile';

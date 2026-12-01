@@ -28,6 +28,74 @@ describe('auth login telemetry', () => {
     await home.cleanup();
   });
 
+  it('starts link-only sign-in and persists the validated account key', async () => {
+    const previous = {
+      BROWSERLESS_MCP_URL: process.env.BROWSERLESS_MCP_URL,
+      BROWSERLESS_API_URL: process.env.BROWSERLESS_API_URL,
+    };
+    Object.assign(process.env, {
+      BROWSERLESS_MCP_URL: stub.url,
+      BROWSERLESS_API_URL: stub.url,
+    });
+    stub.respond(({ url }) => ({
+      status: 200,
+      body: JSON.stringify(
+        {
+          '/.well-known/oauth-authorization-server': {
+            authorization_endpoint: `${stub.url}/authorize`,
+            registration_endpoint: `${stub.url}/register`,
+            token_endpoint: `${stub.url}/token`,
+            code_challenge_methods_supported: ['S256'],
+          },
+          '/register': { client_id: 'client', client_secret: 'unused' },
+          '/token': { access_token: 'session' },
+          '/graphql': { data: { account: { apiKey: 'fresh-key' } } },
+        }[url] ?? [],
+      ),
+    }));
+    const program = new Command();
+    program.exitOverride();
+    registerAuthLogin(program);
+    const write = process.stderr.write;
+    let callback: Promise<void> | undefined;
+    process.stderr.write = (chunk: string) => {
+      const link = chunk.match(/http:\/\/[^\s]+\/authorize\?[^\s]+/)?.[0];
+      if (!link) return true;
+      const args = new URL(link).searchParams;
+      const target = new URL(args.get('redirect_uri')!);
+      target.searchParams.set('code', 'test-code');
+      target.searchParams.set('state', args.get('state')!);
+      callback = fetch(target).then(async (res) => {
+        expect(res.status).to.equal(200);
+        await res.text();
+      });
+      return true;
+    };
+    try {
+      await program.parseAsync(
+        ['login', '--no-browser', '--server', stub.url],
+        { from: 'user' },
+      );
+      await callback;
+      expect(getRecordedToken()).to.deep.equal({
+        token: 'fresh-key',
+        server: stub.url,
+      });
+      expect(
+        stub.recorded.find((r) => r.url === '/graphql')?.headers.authorization,
+      ).to.equal('Bearer session');
+      expect(
+        stub.recorded.find((r) => r.url === '/token')?.body,
+      ).not.to.contain('client_secret');
+    } finally {
+      process.stderr.write = write;
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
+
   it('records the validated token so the login is tracked', async () => {
     // 200 on the GET /profiles probe → validateToken returns true.
     stub.setResponse(200, '[]');
