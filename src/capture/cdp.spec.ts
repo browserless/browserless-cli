@@ -219,10 +219,10 @@ describe('capture/cdp', () => {
     it('filters out private origins (localhost, IPv4 literals, internal)', async () => {
       await writeLog(
         '000003.log',
-        'https://example.com http://localhost https://127.0.0.1 https://corp.internal',
+        'https://example.com.:8443 http://localhost https://127.0.0.1 https://corp.internal',
       );
       const out = await enumerateLocalStorageOrigins(temp);
-      expect(out).to.deep.equal(['https://example.com']);
+      expect(out).to.deep.equal(['https://example.com.:8443']);
     });
 
     it('filters out vendor NTP origins like ntp.msn.com', async () => {
