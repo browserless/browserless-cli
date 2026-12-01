@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -9,15 +10,21 @@ export async function atomicWrite(
 ): Promise<boolean> {
   const dir = path.dirname(file);
   await fs.mkdir(dir, { recursive: true });
-  const staging = await fs.mkdtemp(path.join(dir, '.browserless-setup-'));
-  const pending = path.join(staging, path.basename(file));
+  const pending = path.join(dir, `.browserless-setup-${randomUUID()}`);
+  const handle = await fs.open(pending, 'wx', 0o600);
+  let committed = false;
   try {
-    await fs.writeFile(pending, contents, { mode: 0o600 });
+    try {
+      await handle.writeFile(contents);
+    } finally {
+      await handle.close();
+    }
     if (mode !== undefined) await fs.chmod(pending, mode & 0o777);
     if (canReplace && !(await canReplace())) return false;
     await fs.rename(pending, file);
+    committed = true;
     return true;
   } finally {
-    await fs.rm(staging, { recursive: true, force: true });
+    if (!committed) await fs.rm(pending, { force: true });
   }
 }
