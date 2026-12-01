@@ -40,9 +40,20 @@ describe('init usage', () => {
     it(`reports the supported clients for ${code}`, async () => {
       const program = new Command().exitOverride();
       registerInit(program);
-      const outcome = await program
-        .parseAsync(['init', ...args], { from: 'user' })
-        .catch((err: unknown) => err);
+      const isTTY = Object.getOwnPropertyDescriptor(process.stdin, 'isTTY');
+      Object.defineProperty(process.stdin, 'isTTY', {
+        value: false,
+        configurable: true,
+      });
+      let outcome: unknown;
+      try {
+        outcome = await program
+          .parseAsync(['init', ...args], { from: 'user' })
+          .catch((err: unknown) => err);
+      } finally {
+        if (isTTY) Object.defineProperty(process.stdin, 'isTTY', isTTY);
+        else Reflect.deleteProperty(process.stdin, 'isTTY');
+      }
       expect(outcome).to.have.property('exitCode', 2);
       expect(outcome).to.have.property('code', code);
       expect(outcome)

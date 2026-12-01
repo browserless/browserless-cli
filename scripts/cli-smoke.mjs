@@ -676,6 +676,14 @@ await check('auth login (no arg) reads token from piped stdin', async () => {
   assertContains(status.stdout, 'token check:');
 });
 
+await check('auth login --no-browser still accepts a piped token', async () => {
+  const r = await run(['auth', 'login', '--no-browser'], {
+    stdin: `${VALID_TOKEN}\n`,
+  });
+  if (r.status !== 0 || !r.stdout.includes('Token saved'))
+    throw new Error('Login did not store the piped token');
+});
+
 await check(
   'auth login --no-browser validates and stores an OAuth account key',
   async () => {

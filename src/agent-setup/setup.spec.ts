@@ -143,6 +143,10 @@ describe('agent setup helpers', () => {
       '{"other":true,"mcpServers":{"custom":{"command":"example"}}}',
       { mode: 0o640 },
     );
+    if (process.platform !== 'win32') {
+      await fs.chmod(dir, 0o750);
+      await fs.chmod(file, 0o640);
+    }
     expect(await installMcpServer('cursor', endpoint, home.path)).to.equal(
       'added',
     );

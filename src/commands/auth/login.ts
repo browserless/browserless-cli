@@ -28,13 +28,12 @@ const action = async (
     server: opts.server,
     region: opts.region,
   });
+  const interactive = process.stdin.isTTY;
   let token = tokenArg?.trim();
-  if (!token) {
-    if (process.stdin.isTTY || opts.browser === false) {
-      await signInAndStoreKey({ server, openBrowser: opts.browser !== false });
-      return;
-    }
-    token = await readFromStdin();
+  if (!token && !interactive) token = await readFromStdin();
+  if (!token && (interactive || opts.browser === false)) {
+    await signInAndStoreKey({ server, openBrowser: opts.browser !== false });
+    return;
   }
   if (!token) {
     throw new PreconditionError('No token provided.', 'no-token');
