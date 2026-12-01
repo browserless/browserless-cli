@@ -712,17 +712,20 @@ await check(
           },
         },
       );
-      assertEq(r.status, 0, r.stderr);
-      assertEq(await exchange, 200);
-      assertEq(
-        oauth.recorded.token.pkce,
-        oauth.recorded.authorize.code_challenge,
-      );
-      assertEq(oauth.recorded.token.hasClientSecret, false);
-      assertEq(oauth.recorded.register.token_endpoint_auth_method, 'none');
-      assertEq(`${r.stdout}${r.stderr}`.includes(VALID_TOKEN), false);
+      // Never include OAuth payloads or captured CLI output in failure logs.
+      if (r.status !== 0 || (await exchange) !== 200)
+        throw new Error('Browser sign-in did not complete');
+      if (
+        oauth.recorded.token.pkce !== oauth.recorded.authorize.code_challenge ||
+        oauth.recorded.token.hasClientSecret ||
+        oauth.recorded.register.token_endpoint_auth_method !== 'none'
+      )
+        throw new Error('Browser sign-in did not use public-client PKCE');
+      if (`${r.stdout}${r.stderr}`.includes(VALID_TOKEN))
+        throw new Error('Browser sign-in printed the API key');
       const status = await run(['auth', 'status', '--server', stub.url]);
-      assertMatches(status.stdout, /token check:\s+valid/);
+      if (status.status !== 0 || !/token check:\s+valid/.test(status.stdout))
+        throw new Error('Browser sign-in did not store a valid API key');
     } finally {
       await oauth.close();
     }
