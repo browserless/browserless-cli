@@ -28,11 +28,13 @@ describe('capture/cdp', () => {
       ['.example.com', false],
       ['www.example.com', false],
       ['sub.example.co.uk', false],
+      ['.example.com.', false],
 
       // localhost and friends
       ['localhost', true],
       ['.localhost', true],
       ['sub.localhost', true],
+      ['localhost.', true],
 
       // mDNS / corp-style suffixes (mirror server filter — these
       // commonly carry corp SSO state that must not leak)
@@ -40,6 +42,8 @@ describe('capture/cdp', () => {
       ['.my-laptop.local', true],
       ['service.internal', true],
       ['nested.svc.internal', true],
+      ['service.INTERNAL', true],
+      ['.my-laptop.local.', true],
 
       // IPv4 literals — block all of them, even the public ranges. The
       // CLI uploads cookies to a *cloud* account; an IP-literal Host
@@ -88,6 +92,7 @@ describe('capture/cdp', () => {
     it('delegates to isPrivateCookieDomain for the hostname', () => {
       expect(isPrivateOrigin('http://localhost')).to.be.true;
       expect(isPrivateOrigin('https://service.internal')).to.be.true;
+      expect(isPrivateOrigin('https://service.internal.:8443')).to.be.true;
       expect(isPrivateOrigin('http://192.168.1.1')).to.be.true;
     });
 

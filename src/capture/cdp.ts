@@ -94,7 +94,7 @@ export const isTransportDeadError = (message: string): boolean =>
  * keeps a regression in either layer from leaking corp/intranet cookies).
  */
 export const isPrivateCookieDomain = (domain: string): boolean => {
-  const d = domain.startsWith('.') ? domain.slice(1) : domain;
+  const d = domain.toLowerCase().replace(/^\.|\.$/g, '');
   if (d === 'localhost' || d.endsWith('.localhost')) return true;
   if (d.endsWith('.local') || d.endsWith('.internal')) return true;
   if (/^\d+\.\d+\.\d+\.\d+$/.test(d)) return true;
