@@ -1,8 +1,10 @@
 import type { Command } from 'commander';
+import path from 'node:path';
 import {
   AGENT_CLIENTS,
   clientLabel,
   detectClients,
+  openCodeConfigDir,
   type AgentClient,
 } from '../../agent-setup/clients.js';
 import {
@@ -26,7 +28,6 @@ const removalHints = {
   'claude-code': 'claude mcp remove browserless -s user',
   codex: 'codex mcp remove browserless',
   cursor: 'delete mcpServers.browserless in ~/.cursor/mcp.json',
-  opencode: 'delete mcp.browserless in ~/.config/opencode/opencode.json',
 };
 
 const nextSteps = {
@@ -103,15 +104,30 @@ const action = async (
   ) {
     console.log('Already signed in to Browserless.');
   } else {
+    if (credential?.source === 'env') {
+      throw new PreconditionError(
+        'BROWSERLESS_TOKEN was rejected. Unset it or replace it with a valid token before running setup again.',
+        'invalid-token',
+      );
+    }
     await signInAndStoreKey({ server, openBrowser: opts.browser !== false });
+  }
+  if (client === 'codex' && opts.browser === false) {
+    process.stderr.write(
+      'Codex may open a browser to sign in to MCP separately.\n',
+    );
   }
   const result = await installMcpServer(client, url);
   const label = clientLabel(client);
   if (result === 'added') {
     console.log(`Added the Browserless MCP server to ${label}.`);
   } else {
+    const removalHint =
+      client === 'opencode'
+        ? `delete mcp.browserless in ${path.join(openCodeConfigDir(), 'opencode.json')}`
+        : removalHints[client];
     console.log(
-      `${label} already has an MCP server named "browserless", so it was left unchanged. To switch to the standard setup, remove it first (${removalHints[client]}) and run this again.`,
+      `${label} already has an MCP server named "browserless", so it was left unchanged. To switch to the standard setup, remove it first (${removalHint}) and run this again.`,
     );
   }
   const { tag, dir } = await installSkill(client);
@@ -128,7 +144,7 @@ export const registerInit = (parent: Command): void => {
     .option('--agent <client>', 'Coding agent to set up')
     .option(
       '--no-browser',
-      'Print the sign-in link instead of opening a browser',
+      'Print the CLI sign-in link instead of opening a browser; the coding client may still open one',
     );
   addServerOverrideFlags(cmd).action(action);
 };

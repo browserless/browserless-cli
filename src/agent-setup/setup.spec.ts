@@ -24,6 +24,11 @@ describe('agent setup helpers', () => {
   let home: TempHome;
   beforeEach(async () => {
     home = await setupTempHome();
+    sinon.stub(process, 'env').value({
+      ...process.env,
+      OPENCODE_CONFIG_DIR: undefined,
+      XDG_CONFIG_HOME: undefined,
+    });
   });
   afterEach(async () => {
     sinon.restore();
@@ -177,6 +182,33 @@ describe('agent setup helpers', () => {
     );
     expect(error.message).to.include(JSON.stringify(endpoint));
     expect(await fs.readFile(file, 'utf8')).to.equal(config);
+  });
+
+  it('uses the relocated OpenCode directory for MCP configuration and skills', async () => {
+    const xdg = path.join(home.path, 'xdg');
+    process.env.XDG_CONFIG_HOME = xdg;
+    const xdgRoot = path.join(xdg, 'opencode');
+    expect(await installMcpServer('opencode', endpoint, home.path)).to.equal(
+      'added',
+    );
+    expect(
+      await fs.readFile(path.join(xdgRoot, 'opencode.json'), 'utf8'),
+    ).to.include(endpoint);
+    expect(skillDir('opencode', home.path)).to.equal(
+      path.join(xdgRoot, 'skills/browserless'),
+    );
+
+    const custom = path.join(home.path, 'custom');
+    process.env.OPENCODE_CONFIG_DIR = custom;
+    expect(await installMcpServer('opencode', endpoint, home.path)).to.equal(
+      'added',
+    );
+    expect(
+      await fs.readFile(path.join(custom, 'opencode.json'), 'utf8'),
+    ).to.include(endpoint);
+    expect(skillDir('opencode', home.path)).to.equal(
+      path.join(custom, 'skills/browserless'),
+    );
   });
 
   for (const invalid of [

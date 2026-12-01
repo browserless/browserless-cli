@@ -20,7 +20,6 @@ export const fetchAccountApiKey = async ({
   }
   const result = await signInJson<{
     data?: { account?: { apiKey?: unknown } | null };
-    errors?: { message?: unknown }[];
   } | null>(
     `${apiBase}/graphql`,
     {
@@ -38,11 +37,5 @@ export const fetchAccountApiKey = async ({
   const account = result?.data?.account;
   if (typeof account?.apiKey === 'string' && account.apiKey.trim())
     return account.apiKey;
-  if (account === null && typeof result?.errors?.[0]?.message === 'string') {
-    throw new PreconditionError(
-      'You are signed in, but no Browserless account is attached to this email yet. Finish sign-up at https://www.browserless.io/ and run browserless auth login again.',
-      'no-browserless-account',
-    );
-  }
   throw new ApiError(keyFetchFailed, 0, undefined, 'sign-in-key-fetch-failed');
 };

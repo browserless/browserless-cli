@@ -4,7 +4,12 @@ import path from 'node:path';
 import { errorCodeOf, PreconditionError } from '../errors.js';
 import { atomicWrite } from './atomic-write.js';
 import { getArgs, mcpConfigDeps, registrationArgs } from './client-process.js';
-import { cliClients, clientLabel, type AgentClient } from './clients.js';
+import {
+  cliClients,
+  clientLabel,
+  openCodeConfigDir,
+  type AgentClient,
+} from './clients.js';
 
 export { mcpConfigDeps };
 
@@ -12,7 +17,7 @@ type Result = 'added' | 'already-configured';
 const fileClients = {
   cursor: { file: '.cursor/mcp.json', key: 'mcpServers', entry: {} },
   opencode: {
-    file: '.config/opencode/opencode.json',
+    file: 'opencode.json',
     key: 'mcp',
     entry: { type: 'remote' },
   },
@@ -80,14 +85,17 @@ async function mergeConfig(
   home: string,
 ): Promise<Result> {
   const { file, key, entry } = fileClients[client];
-  const target = path.join(home, file);
-  const unparseable = (manualFile = file) =>
+  const target = path.join(
+    client === 'opencode' ? openCodeConfigDir(home) : home,
+    file,
+  );
+  const unparseable = (manualFile = target) =>
     new PreconditionError(
-      `Cannot safely merge ~/${manualFile}. Add the following entry to its "${key}" object: ${JSON.stringify({ browserless: { ...entry, url } })}`,
+      `Cannot safely merge ${manualFile}. Add the following entry to its "${key}" object: ${JSON.stringify({ browserless: { ...entry, url } })}`,
       'client-config-unparseable',
     );
   if (client === 'opencode' && (await statIfPresent(`${target}c`)))
-    throw unparseable(`${file}c`);
+    throw unparseable(`${target}c`);
 
   const stat = await statIfPresent(target);
   if (stat && !stat.isFile()) throw unparseable();

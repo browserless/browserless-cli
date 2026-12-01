@@ -63,7 +63,6 @@ export type PreconditionCode =
   | 'keychain-delete-failed'
   | 'invalid-config-file'
   | 'invalid-custom-browsers-file'
-  | 'no-browserless-account'
   | 'browser-login-unsupported-server'
   | 'sign-in-denied'
   | 'sign-in-timeout'

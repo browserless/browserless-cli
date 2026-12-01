@@ -27,10 +27,22 @@ const skillRoots = {
   'claude-code': '.claude',
   codex: '.agents',
   cursor: '.cursor',
-  opencode: '.config/opencode',
 };
+export const openCodeConfigDir = (home = os.homedir()): string =>
+  process.env.OPENCODE_CONFIG_DIR ||
+  path.join(
+    process.env.XDG_CONFIG_HOME || path.join(home, '.config'),
+    'opencode',
+  );
+
 export const skillDir = (client: AgentClient, home = os.homedir()): string =>
-  path.join(home, skillRoots[client], 'skills', 'browserless');
+  path.join(
+    client === 'opencode'
+      ? openCodeConfigDir(home)
+      : path.join(home, skillRoots[client]),
+    'skills',
+    'browserless',
+  );
 
 export const cliClients = {
   'claude-code': 'claude',
@@ -50,7 +62,13 @@ export async function detectClients(
       }
       return (
         (
-          await fs.stat(path.join(home, skillRoots[client])).catch(() => null)
+          await fs
+            .stat(
+              client === 'opencode'
+                ? openCodeConfigDir(home)
+                : path.join(home, skillRoots[client]),
+            )
+            .catch(() => null)
         )?.isDirectory() ?? false
       );
     }),

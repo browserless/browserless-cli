@@ -3,7 +3,7 @@ import { fetchAccountApiKey } from './account-key.js';
 import { startStubServer } from '../test-helpers/stub-server.js';
 
 describe('account key after browser sign-in', () => {
-  it('treats an HTTP 200 GraphQL account error as a failed precondition', async () => {
+  it('reports an HTTP 200 GraphQL account error without exposing its message or assuming the account is missing', async () => {
     const stub = await startStubServer();
     const accessToken = 'synthetic-session';
     stub.setResponse(
@@ -18,7 +18,7 @@ describe('account key after browser sign-in', () => {
         apiBase: stub.url,
         accessToken,
       }).catch((err: unknown) => err);
-      expect(outcome).to.have.property('code', 'no-browserless-account');
+      expect(outcome).to.have.property('code', 'sign-in-key-fetch-failed');
       expect(outcome)
         .to.have.property('message')
         .that.does.not.contain(accessToken);
