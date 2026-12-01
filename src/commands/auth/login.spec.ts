@@ -57,6 +57,11 @@ describe('auth login telemetry', () => {
     program.exitOverride();
     registerAuthLogin(program);
     const write = process.stderr.write;
+    const isTTY = Object.getOwnPropertyDescriptor(process.stdin, 'isTTY');
+    Object.defineProperty(process.stdin, 'isTTY', {
+      value: true,
+      configurable: true,
+    });
     let callback: Promise<void> | undefined;
     process.stderr.write = (chunk: string) => {
       const link = chunk.match(/http:\/\/[^\s]+\/authorize\?[^\s]+/)?.[0];
@@ -89,6 +94,8 @@ describe('auth login telemetry', () => {
       ).not.to.contain('client_secret');
     } finally {
       process.stderr.write = write;
+      if (isTTY) Object.defineProperty(process.stdin, 'isTTY', isTTY);
+      else Reflect.deleteProperty(process.stdin, 'isTTY');
       for (const [key, value] of Object.entries(previous)) {
         if (value === undefined) delete process.env[key];
         else process.env[key] = value;
