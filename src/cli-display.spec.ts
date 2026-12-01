@@ -231,8 +231,8 @@ describe('CLI terminal-safe display', () => {
       JSON.stringify({
         captureSettings: {
           browser: 'test-browser',
-          profile: 'Default',
-          cliVersion: '0.8.0',
+          profile: 'Work',
+          profileDir: 'Default',
         },
       }),
     );
@@ -304,7 +304,7 @@ describe('CLI terminal-safe display', () => {
         captureSettings: {
           browser: 'chrome',
           profile: 'Profile 1',
-          cliVersion: '0.8.0',
+          profileDir: 'Profile 1',
         },
       }),
     );

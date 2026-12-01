@@ -34,7 +34,7 @@ export interface UploadParams {
  * round-tripping through `JSON.stringify` again — the artifact can be
  * up to 2 MB and the second stringify is the slowest step on hot paths.
  */
-export const buildProfileBody = (params: UploadParams): string => {
+const buildProfileBody = (params: UploadParams): string => {
   const state = params.serialized ?? JSON.stringify(params.state);
   const settings =
     params.captureSettings === undefined
@@ -48,14 +48,10 @@ export const buildProfileBody = (params: UploadParams): string => {
  * ajv rejects an unknown body key before the handler runs, with a generic
  * `must NOT have additional properties` that names neither the field nor the
  * cause. Two skews produce it: a server with no `captureSettings` at all, and one
- * that has it but predates a member this CLI sends. Both are fixed by deploying
- * the server — never by retrying without the key, which is the silent degrade
- * AGENTS.md forbids — so the message says that and keeps the server's own text.
+ * that has it but predates a member this CLI sends. Without a named field we
+ * cannot safely retry, so keep the server's own text and explain the skew.
  */
-export const rethrowCaptureSettingsSkew = (
-  err: unknown,
-  server: string,
-): never => {
+const rethrowCaptureSettingsSkew = (err: unknown, server: string): never => {
   if (
     !(err instanceof ApiError) ||
     err.status !== 400 ||
@@ -75,18 +71,44 @@ export const rethrowCaptureSettingsSkew = (
  * POST /profile/upload — strict create. 400 if name already exists for
  * this token, 400 if the artifact exceeds the 2 MB cap.
  */
-export const uploadProfile = async (
+export const writeProfile = async (
   client: ClientOptions,
   params: UploadParams,
+  path: '/profile/upload' | '/profile/refresh',
 ): Promise<ProfileResponse> => {
-  try {
-    return await apiFetch<ProfileResponse>(client, {
+  const post = (body: UploadParams) =>
+    apiFetch<ProfileResponse>(client, {
       method: 'POST',
-      path: '/profile/upload',
-      rawBody: buildProfileBody(params),
-      attemptId: params.attemptId,
+      path,
+      rawBody: buildProfileBody(body),
+      attemptId: body.attemptId,
     });
+  try {
+    return await post(params);
   } catch (err) {
-    return rethrowCaptureSettingsSkew(err, client.server);
+    if (
+      !(err instanceof ApiError) ||
+      err.status !== 400 ||
+      params.captureSettings?.profileDir === undefined ||
+      !/\bprofileDir\b/.test(`${err.message} ${err.body ?? ''}`)
+    )
+      return rethrowCaptureSettingsSkew(err, client.server);
+
+    const captureSettings = { ...params.captureSettings };
+    delete captureSettings.profileDir;
+    try {
+      const response = await post({ ...params, captureSettings });
+      process.stderr.write(
+        '  → The server did not accept the exact profile directory. Later refreshes will use the legacy display-name matching.\n',
+      );
+      return response;
+    } catch (retryError) {
+      return rethrowCaptureSettingsSkew(retryError, client.server);
+    }
   }
 };
+
+export const uploadProfile = (
+  client: ClientOptions,
+  params: UploadParams,
+): Promise<ProfileResponse> => writeProfile(client, params, '/profile/upload');

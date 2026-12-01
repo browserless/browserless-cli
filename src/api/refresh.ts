@@ -1,10 +1,5 @@
-import { apiFetch, ClientOptions } from './client.js';
-import {
-  buildProfileBody,
-  ProfileResponse,
-  rethrowCaptureSettingsSkew,
-  UploadParams,
-} from './upload.js';
+import { ClientOptions } from './client.js';
+import { ProfileResponse, UploadParams, writeProfile } from './upload.js';
 
 export type RefreshParams = UploadParams;
 
@@ -14,18 +9,7 @@ export type RefreshParams = UploadParams;
  * server-side so anyone with `?profile=<name>` keeps seeing a valid
  * artifact at every moment.
  */
-export const refreshProfile = async (
+export const refreshProfile = (
   client: ClientOptions,
   params: RefreshParams,
-): Promise<ProfileResponse> => {
-  try {
-    return await apiFetch<ProfileResponse>(client, {
-      method: 'POST',
-      path: '/profile/refresh',
-      rawBody: buildProfileBody(params),
-      attemptId: params.attemptId,
-    });
-  } catch (err) {
-    return rethrowCaptureSettingsSkew(err, client.server);
-  }
-};
+): Promise<ProfileResponse> => writeProfile(client, params, '/profile/refresh');

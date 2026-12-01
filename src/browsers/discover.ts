@@ -257,7 +257,10 @@ export const findBrokenCustomSources = async (): Promise<
   return results.filter((r): r is BrokenCustomSource => r !== null);
 };
 
-const matchesBrowser = (input: string, profile: DetectedProfile): boolean => {
+export const matchesBrowser = (
+  input: string,
+  profile: DetectedProfile,
+): boolean => {
   const lowered = input.trim().toLowerCase();
   return (
     profile.browserKey.toLowerCase() === lowered ||
@@ -278,16 +281,15 @@ export const findSourceCandidates = (
   profileInput: string | undefined,
   registeredBrowserKeys: { key: string; displayName: string }[],
   detected: DetectedProfile[],
-  exact?: { browser: boolean; profile: boolean },
+  exactDirectory = false,
 ): DetectedProfile[] => {
   let sameBrowser = detected;
   if (browserInput !== undefined) {
     const lowered = browserInput.trim().toLowerCase();
-    const known = registeredBrowserKeys.some((b) =>
-      exact?.browser
-        ? b.key === browserInput
-        : b.key.toLowerCase() === lowered ||
-          b.displayName.toLowerCase() === lowered,
+    const known = registeredBrowserKeys.some(
+      (b) =>
+        b.key.toLowerCase() === lowered ||
+        b.displayName.toLowerCase() === lowered,
     );
     if (!known) {
       throw new UsageError(
@@ -295,14 +297,10 @@ export const findSourceCandidates = (
         'unknown-browser',
       );
     }
-    sameBrowser = detected.filter((p) =>
-      exact?.browser
-        ? p.browserKey === browserInput
-        : matchesBrowser(browserInput, p),
-    );
+    sameBrowser = detected.filter((p) => matchesBrowser(browserInput, p));
     if (
       sameBrowser.length === 0 &&
-      !(exact?.profile && profileInput !== undefined)
+      !(exactDirectory && profileInput !== undefined)
     ) {
       throw new UsageError(
         `Browser "${terminalSafe(browserInput)}" is registered but has no detected profiles on this machine.`,
@@ -313,12 +311,12 @@ export const findSourceCandidates = (
 
   if (profileInput === undefined) return sameBrowser;
   const matches = sameBrowser.filter((p) =>
-    exact?.profile
+    exactDirectory
       ? p.profileDirName === profileInput
       : matchesProfile(profileInput, p),
   );
   if (matches.length === 0) {
-    if (exact?.profile) {
+    if (exactDirectory) {
       throw new UsageError(
         `Saved profile directory "${terminalSafe(profileInput)}" was not found. Use \`browserless profile inspect\` to pick a source, then rerun with explicit --browser and --profile.`,
         'local-profile-not-found',

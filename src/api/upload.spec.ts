@@ -25,6 +25,57 @@ describe('api/upload + api/refresh', () => {
   });
 
   for (const write of [uploadProfile, refreshProfile]) {
+    it(`${write.name} retries once without profileDir on an older server`, async () => {
+      const settings = {
+        browser: 'chrome',
+        profile: 'Work',
+        profileDir: 'Profile 2',
+      };
+      stub.respond(({ body }) =>
+        JSON.parse(body).captureSettings.profileDir
+          ? {
+              status: 400,
+              body: JSON.stringify({
+                message: 'Unrecognized captureSettings field(s): profileDir',
+              }),
+            }
+          : { status: 200, body: JSON.stringify(profileResponse) },
+      );
+      expect(
+        await write(
+          { server: stub.url, token: 't' },
+          {
+            name: 'demo',
+            state: { cookies: [], origins: [] },
+            captureSettings: settings,
+          },
+        ),
+      ).to.deep.equal(profileResponse);
+      expect(
+        stub.recorded.map(({ body }) => JSON.parse(body).captureSettings),
+      ).to.deep.equal([settings, { browser: 'chrome', profile: 'Work' }]);
+    });
+
+    it(`${write.name} does not retry an unrelated 400`, async () => {
+      stub.setResponse(
+        400,
+        JSON.stringify({ message: 'Profile already exists' }),
+      );
+      await expectRejects(
+        () =>
+          write(
+            { server: stub.url, token: 't' },
+            {
+              name: 'demo',
+              state: { cookies: [], origins: [] },
+              captureSettings: { profileDir: 'Default' },
+            },
+          ),
+        ApiError,
+      );
+      expect(stub.recorded).to.have.length(1);
+    });
+
     it(`${write.name} correlates via header, never body, and ignores malformed IDs`, async () => {
       stub.setResponse(200, JSON.stringify(profileResponse));
       const attemptId = '72d3a05a-1fc5-430a-994a-794e23236d37';

@@ -257,8 +257,8 @@ const warnOverCap = (verb: CaptureVerb): void => {
 };
 
 const safeScalar = (key: string, raw?: string): string | undefined => {
-  const value = raw?.trim();
-  if (!value) return undefined;
+  if (!raw?.trim()) return undefined;
+  const value = key === 'profileDir' ? raw : raw.trim();
   if (SETTINGS_UNSAFE_SCALAR.test(value)) {
     warnDropped(`--${key}`, 'it contains characters a shell would interpret');
     return undefined;
@@ -355,7 +355,8 @@ const withKey = <K extends keyof ProfileCaptureSettings>(
  * copy-paste can produce by accident. A typo'd name removes nothing, so the table then
  * demands the real member and the build fails — the escape hatch cannot be fumbled.
  */
-type NotReplayed = 'cliVersion';
+// profileDir is replayed separately as an exact directory, not as a flag.
+type NotReplayedAsFlag = 'cliVersion' | 'profileDir';
 
 /**
  * Every replayable member of the wire type, mapped to the `CaptureFlags` key a refresh
@@ -367,7 +368,7 @@ type NotReplayed = 'cliVersion';
  * cannot borrow another member's flag.
  */
 export const SETTINGS_REPLAY_SOURCE: Record<
-  Exclude<keyof Required<ProfileCaptureSettings>, NotReplayed>,
+  Exclude<keyof Required<ProfileCaptureSettings>, NotReplayedAsFlag>,
   keyof CaptureFlags
 > = {
   browser: 'browser',
@@ -377,17 +378,6 @@ export const SETTINGS_REPLAY_SOURCE: Record<
   keepDomains: 'keepDomain',
   autoFit: 'autoFit',
   passwordStore: 'passwordStore',
-};
-
-// Versions through 0.7.0 could have stored display names instead of keys.
-export const hasResolvedSource = (version: string | undefined): boolean => {
-  const match =
-    /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(
-      version ?? '',
-    );
-  if (!match) return false;
-  const [, major, minor, patch] = match;
-  return +major > 0 || +minor > 7 || (+minor === 7 && +patch > 0);
 };
 
 /**
@@ -401,16 +391,9 @@ export const buildCaptureSettings = (
   verb: CaptureVerb,
   source?: CaptureRunResult['source'],
 ): ProfileCaptureSettings | undefined => {
-  const selectors =
-    source &&
-    (hasResolvedSource(version) ||
-      flags.browser === undefined ||
-      flags.profile === undefined)
-      ? source
-      : flags;
   const key = source?.browser;
   const unsavableSource =
-    selectors === source &&
+    flags.browser === undefined &&
     key !== undefined &&
     (!key ||
       key.trim() !== key ||
@@ -429,11 +412,17 @@ export const buildCaptureSettings = (
   const settings: ProfileCaptureSettings = {
     ...withKey(
       'browser',
-      unsavableSource ? undefined : safeScalar('browser', selectors.browser),
+      unsavableSource ? undefined : safeScalar('browser', flags.browser ?? key),
     ),
     ...withKey(
       'profile',
-      unsavableSource ? undefined : safeScalar('profile', selectors.profile),
+      unsavableSource
+        ? undefined
+        : safeScalar('profile', flags.profile ?? source?.profile),
+    ),
+    ...withKey(
+      'profileDir',
+      unsavableSource ? undefined : safeScalar('profileDir', source?.profile),
     ),
     // Record `[]` only when the user opted out. An empty list from an empty config is
     // "unknown", not an instruction — storing it would make a later flagless refresh

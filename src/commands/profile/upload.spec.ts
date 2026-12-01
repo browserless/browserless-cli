@@ -8,7 +8,6 @@ import * as telemetry from '../../telemetry/index.js';
 import { _resetRecordedTokenForTests } from '../../telemetry/token-cache.js';
 import { registerUpload } from './upload.js';
 import { startStubServer } from '../../test-helpers/stub-server.js';
-import { version } from '../../version.js';
 
 describe('commands/profile/upload telemetry', () => {
   let home: TempHome;
@@ -70,20 +69,17 @@ describe('commands/profile/upload telemetry', () => {
         {
           json: true,
           sourceArgs: ['--browser', 'Google Chrome', '--profile', 'Work'],
-          expectedSource:
-            version === '0.7.0'
-              ? { browser: 'Google Chrome', profile: 'Work' }
-              : { browser: 'picker-b', profile: 'Profile 2' },
+          expectedSource: { browser: 'Google Chrome', profile: 'Work' },
         },
         {
           json: true,
           sourceArgs: ['--profile', 'Work'],
-          expectedSource: { browser: 'picker-b', profile: 'Profile 2' },
+          expectedSource: { browser: 'picker-b', profile: 'Work' },
         },
         {
           json: true,
           sourceArgs: ['--browser', 'PICKER-B'],
-          expectedSource: { browser: 'picker-b', profile: 'Profile 2' },
+          expectedSource: { browser: 'PICKER-B', profile: 'Profile 2' },
         },
       ]) {
         stdout.length = 0;
@@ -126,7 +122,7 @@ describe('commands/profile/upload telemetry', () => {
         );
         expect(
           JSON.parse(stub.recorded.at(-1)!.body).captureSettings,
-        ).to.include(expectedSource);
+        ).to.include({ ...expectedSource, profileDir: 'Profile 2' });
         if (json) expect(JSON.parse(stdout.join(''))).to.deep.equal(profile);
         else {
           expect(stdout.join('\n')).to.include('work\\u001b[2J');

@@ -1,5 +1,8 @@
 import { Command } from 'commander';
-import { loadSourceCandidates } from '../../browsers/discover.js';
+import {
+  loadSourceCandidates,
+  matchesBrowser,
+} from '../../browsers/discover.js';
 import {
   addClientFlags,
   buildClient,
@@ -9,7 +12,6 @@ import {
   addCaptureFlags,
   buildCaptureSettings,
   CaptureFlags,
-  hasResolvedSource,
   mergeStoredSettings,
   printEffectiveSettings,
   runCapture,
@@ -40,32 +42,31 @@ const action = (opts: Options): Promise<void> =>
     const userOptedOut = opts.defaultExcludes === false;
     const flags = mergeStoredSettings(opts, existing.captureSettings);
     const stored = existing.captureSettings;
-    const resolved = hasResolvedSource(stored?.cliVersion);
-    const changedBrowser =
-      resolved &&
-      opts.browser !== undefined &&
-      ((opts.profile === undefined && stored?.profile !== undefined) ||
-        (opts.passwordStore === undefined &&
-          stored?.passwordStore !== undefined)) &&
-      (await loadSourceCandidates(opts.browser, opts.profile)).some(
-        (p) => p.browserKey !== stored?.browser,
+    let changedBrowser = false;
+    if (stored?.profileDir !== undefined && opts.browser !== undefined) {
+      const candidates = await loadSourceCandidates(opts.browser, opts.profile);
+      changedBrowser = candidates.some(
+        (candidate) => !matchesBrowser(stored.browser ?? '', candidate),
       );
+    }
     if (changedBrowser) {
       if (opts.profile === undefined) delete flags.profile;
       if (opts.passwordStore === undefined) delete flags.passwordStore;
     }
     printEffectiveSettings(flags, existing.captureSettings, { userOptedOut });
 
+    const profileDir =
+      !changedBrowser &&
+      opts.profile === undefined &&
+      flags.browser !== undefined
+        ? stored?.profileDir
+        : undefined;
     const result = await runCapture({
-      flags,
+      flags:
+        profileDir === undefined ? flags : { ...flags, profile: profileDir },
       requiresDisclaimer: true,
       missingSource: changedBrowser ? 'flags' : 'stored-settings',
-      exactSource: resolved
-        ? {
-            browser: opts.browser === undefined,
-            profile: opts.profile === undefined,
-          }
-        : undefined,
+      exactSource: profileDir !== undefined,
     });
     setup.ready();
 
