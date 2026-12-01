@@ -63,7 +63,7 @@
     "chai": "^6.3.0",
     "chrome-remote-interface": "^0.34.0",
     "esbuild": "^0.28.2",
-    "eslint": "^10.15.0",
+    "eslint": "^10.16.0",
     "globals": "^17.14.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.2",
