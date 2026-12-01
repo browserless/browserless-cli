@@ -12,6 +12,7 @@ import {
 } from './clients.js';
 
 export { mcpConfigDeps };
+export const configWriter = { atomicWrite };
 
 type Result = 'added' | 'already-configured';
 const fileClients = {
@@ -94,37 +95,61 @@ async function mergeConfig(
       `Cannot safely merge ${manualFile}. Add the following entry to its "${key}" object: ${JSON.stringify({ browserless: { ...entry, url } })}`,
       'client-config-unparseable',
     );
-  if (client === 'opencode' && (await statIfPresent(`${target}c`)))
-    throw unparseable(`${target}c`);
-
-  const stat = await statIfPresent(target);
-  if (stat && !stat.isFile()) throw unparseable();
-  let config: unknown =
-    client === 'opencode' ? { $schema: 'https://opencode.ai/config.json' } : {};
-  if (stat) {
-    const contents = await fs.readFile(target);
+  const snapshot = async () => {
+    if (client === 'opencode' && (await statIfPresent(`${target}c`)))
+      throw unparseable(`${target}c`);
+    const stat = await statIfPresent(target);
+    if (stat && !stat.isFile()) throw unparseable();
     try {
-      config = JSON.parse(
-        new TextDecoder('utf-8', { fatal: true }).decode(contents),
-      );
-    } catch {
-      throw unparseable();
+      if (stat) return { stat, contents: await fs.readFile(target) };
+    } catch (err) {
+      if (errorCodeOf(err) !== 'ENOENT') throw err;
     }
-  }
-  if (!isObject(config)) throw unparseable();
-  const entries = Object.hasOwn(config, key) ? config[key] : {};
-  if (!isObject(entries)) throw unparseable();
-  if (Object.hasOwn(entries, 'browserless')) return 'already-configured';
-  const updated = {
-    ...config,
-    [key]: { ...entries, browserless: { ...entry, url } },
+    return undefined;
   };
-  await atomicWrite(
-    target,
-    `${JSON.stringify(updated, null, 2)}\n`,
-    stat?.mode,
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const original = await snapshot();
+    let config: unknown =
+      client === 'opencode'
+        ? { $schema: 'https://opencode.ai/config.json' }
+        : {};
+    if (original) {
+      try {
+        config = JSON.parse(
+          new TextDecoder('utf-8', { fatal: true }).decode(original.contents),
+        );
+      } catch {
+        throw unparseable();
+      }
+    }
+    if (!isObject(config)) throw unparseable();
+    const entries = Object.hasOwn(config, key) ? config[key] : {};
+    if (!isObject(entries)) throw unparseable();
+    if (Object.hasOwn(entries, 'browserless')) return 'already-configured';
+    const updated = {
+      ...config,
+      [key]: { ...entries, browserless: { ...entry, url } },
+    };
+    const written = await configWriter.atomicWrite(
+      target,
+      `${JSON.stringify(updated, null, 2)}\n`,
+      original?.stat.mode,
+      async () => {
+        const current = await snapshot();
+        if (!original || !current) return original === current;
+        return (
+          original.stat.mode === current.stat.mode &&
+          original.contents.equals(current.contents)
+        );
+      },
+    );
+    if (written) return 'added';
+  }
+  throw new PreconditionError(
+    `${target} changed during Browserless setup. Close the client and re-run setup.`,
+    'client-config-failed',
   );
-  return 'added';
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>

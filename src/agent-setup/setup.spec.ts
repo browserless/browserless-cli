@@ -9,7 +9,7 @@ import {
   detectClients,
   skillDir,
 } from './clients.js';
-import { installMcpServer, mcpConfigDeps } from './mcp-config.js';
+import { configWriter, installMcpServer, mcpConfigDeps } from './mcp-config.js';
 import { installSkill, skillSource } from './skill.js';
 
 const endpoint = 'https://mcp.browserless.io/mcp';
@@ -168,6 +168,49 @@ describe('agent setup helpers', () => {
     }
   });
 
+  for (const [client, filename, key] of [
+    ['cursor', '.cursor/mcp.json', 'mcpServers'],
+    ['opencode', '.config/opencode/opencode.json', 'mcp'],
+  ] as const) {
+    for (const edits of [1, 2]) {
+      it(`preserves ${edits} intervening ${client} config edits`, async () => {
+        const file = path.join(home.path, filename);
+        await fs.mkdir(path.dirname(file), { recursive: true });
+        await fs.writeFile(file, '{"setting":0}');
+        const write = configWriter.atomicWrite;
+        let changes = 0;
+        sinon.stub(configWriter, 'atomicWrite').callsFake(async (...args) => {
+          if (changes < edits)
+            await fs.writeFile(file, JSON.stringify({ setting: ++changes }));
+          return write(...args);
+        });
+        const install = installMcpServer(client, endpoint, home.path);
+        if (edits === 2) {
+          const err = await expectError(
+            install,
+            'client-config-failed',
+            /changed/i,
+          );
+          expect(err.message).to.include(file);
+          expect(JSON.parse(await fs.readFile(file, 'utf8'))).to.deep.equal({
+            setting: 2,
+          });
+        } else {
+          expect(await install).to.equal('added');
+          expect(JSON.parse(await fs.readFile(file, 'utf8'))).to.deep.equal({
+            setting: 1,
+            [key]: {
+              browserless:
+                client === 'cursor'
+                  ? { url: endpoint }
+                  : { type: 'remote', url: endpoint },
+            },
+          });
+        }
+      });
+    }
+  }
+
   it('creates OpenCode config with schema but refuses to edit it when a JSONC sibling exists', async () => {
     const file = path.join(home.path, '.config/opencode/opencode.json');
     expect(await installMcpServer('opencode', endpoint, home.path)).to.equal(
@@ -285,6 +328,49 @@ describe('agent setup helpers', () => {
       expect(fetch.callCount).to.equal(1);
     });
   }
+
+  it('restores the previous reference when the skill entry cannot be replaced', async () => {
+    const dir = skillDir('codex', home.path);
+    const entry = path.join(dir, 'SKILL.md');
+    const reference = path.join(dir, 'references/workflows.md');
+    await fs.mkdir(entry, { recursive: true });
+    await fs.mkdir(path.dirname(reference));
+    await fs.writeFile(reference, 'old workflows');
+    mockDownload(new Response('new workflows'));
+
+    await expectError(
+      installSkill('codex', home.path),
+      'skill-download-failed',
+      /re-run/i,
+      5,
+    );
+    expect(await fs.readFile(reference, 'utf8')).to.equal('old workflows');
+    expect((await fs.stat(entry)).isDirectory()).to.equal(true);
+  });
+
+  it('keeps the old skill pair when the entry directory is read-only', async function () {
+    if (process.platform === 'win32' || process.getuid?.() === 0) this.skip();
+    const dir = skillDir('codex', home.path);
+    const entry = path.join(dir, 'SKILL.md');
+    const reference = path.join(dir, 'references/workflows.md');
+    await fs.mkdir(path.dirname(reference), { recursive: true });
+    await fs.writeFile(entry, 'old skill');
+    await fs.writeFile(reference, 'old workflows');
+    mockDownload(new Response('new workflows'));
+    await fs.chmod(dir, 0o500);
+    try {
+      await expectError(
+        installSkill('codex', home.path),
+        'skill-download-failed',
+        /re-run/i,
+        5,
+      );
+      expect(await fs.readFile(entry, 'utf8')).to.equal('old skill');
+      expect(await fs.readFile(reference, 'utf8')).to.equal('old workflows');
+    } finally {
+      await fs.chmod(dir, 0o700);
+    }
+  });
 
   for (const [name, workflows] of [
     ['oversized', () => new Response(new Uint8Array(256 * 1024 + 1))],

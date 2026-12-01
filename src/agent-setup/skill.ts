@@ -1,6 +1,7 @@
+import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { ApiError } from '../errors.js';
+import { ApiError, errorCodeOf } from '../errors.js';
 import { version } from '../version.js';
 import { atomicWrite } from './atomic-write.js';
 import { skillDir, type AgentClient } from './clients.js';
@@ -53,8 +54,32 @@ export async function installSkill(
     if (!workflows.trim()) throw downloadFailed();
 
     const dir = skillDir(client, home);
-    await atomicWrite(path.join(dir, reference), workflows);
-    await atomicWrite(path.join(dir, 'SKILL.md'), skill);
+    const referencePath = path.join(dir, reference);
+    const previous = await fs.open(referencePath, 'r').then(
+      async (file) => {
+        try {
+          return {
+            mode: (await file.stat()).mode,
+            contents: await file.readFile(),
+          };
+        } finally {
+          await file.close();
+        }
+      },
+      (err: unknown) => {
+        if (errorCodeOf(err) !== 'ENOENT') throw err;
+        return undefined;
+      },
+    );
+    await atomicWrite(referencePath, workflows);
+    try {
+      await atomicWrite(path.join(dir, 'SKILL.md'), skill);
+    } catch (err) {
+      if (previous)
+        await atomicWrite(referencePath, previous.contents, previous.mode);
+      else await fs.rm(referencePath, { force: true });
+      throw err;
+    }
     return { tag, dir };
   } catch {
     throw downloadFailed();
