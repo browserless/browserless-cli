@@ -536,7 +536,7 @@ export const printEffectiveSettings = (
    * (`--no-default-excludes --exclude-domain x`) print that this machine's config applied
    * when it had in fact been suppressed.
    */
-  opts: { userOptedOut?: boolean } = {},
+  opts: { userOptedOut?: boolean; profileDir?: string } = {},
 ): void => {
   if (!stored) return;
   const w = (line: string) => process.stderr.write(`${terminalSafe(line)}\n`);
@@ -544,7 +544,9 @@ export const printEffectiveSettings = (
   const configOff = opts.userOptedOut === true;
   w('> Refreshing with these effective settings:');
   if (flags.browser) w(`    --browser ${flags.browser}`);
-  if (flags.profile) w(`    --profile ${flags.profile}`);
+  if (opts.profileDir !== undefined)
+    w(`    Saved profile directory: ${JSON.stringify(opts.profileDir)}`);
+  else if (flags.profile) w(`    --profile ${flags.profile}`);
   // Only the entries that survive normalization. `mergeStoredSettings` keeps the list
   // verbatim (an all-unusable list must stay distinguishable from a usable one), so an
   // unset shell var printed as a dangling comma and inflated what the run would exclude.

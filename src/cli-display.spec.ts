@@ -238,6 +238,8 @@ describe('CLI terminal-safe display', () => {
     );
     const result = await run(['refresh', '--name', 'work']);
     expect(result.code).to.equal(2);
+    expect(result.stderr).to.include('    Saved profile directory: "Default"');
+    expect(result.stderr).not.to.include('    --profile Work');
     expect(result.stderr).to.include('Saved profile directory "Default"');
     expect(stub.recorded.map(({ method }) => method)).to.deep.equal(['GET']);
   });

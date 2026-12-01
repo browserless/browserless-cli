@@ -53,14 +53,13 @@ const action = (opts: Options): Promise<void> =>
       if (opts.profile === undefined) delete flags.profile;
       if (opts.passwordStore === undefined) delete flags.passwordStore;
     }
-    printEffectiveSettings(flags, existing.captureSettings, { userOptedOut });
-
     const profileDir =
       !changedBrowser &&
       opts.profile === undefined &&
       flags.browser !== undefined
         ? stored?.profileDir
         : undefined;
+    printEffectiveSettings(flags, stored, { userOptedOut, profileDir });
     const result = await runCapture({
       flags:
         profileDir === undefined ? flags : { ...flags, profile: profileDir },
