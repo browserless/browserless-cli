@@ -35,6 +35,7 @@ describe('capture/cdp', () => {
       ['.localhost', true],
       ['sub.localhost', true],
       ['localhost.', true],
+      ['localhost..', true],
 
       // mDNS / corp-style suffixes (mirror server filter — these
       // commonly carry corp SSO state that must not leak)
@@ -44,11 +45,13 @@ describe('capture/cdp', () => {
       ['nested.svc.internal', true],
       ['service.INTERNAL', true],
       ['.my-laptop.local.', true],
+      ['corp.internal..', true],
 
       // IPv4 literals — block all of them, even the public ranges. The
       // CLI uploads cookies to a *cloud* account; an IP-literal Host
       // cookie almost certainly won't apply there.
       ['127.0.0.1', true],
+      ['127.0.0.1..', true],
       ['192.168.1.10', true],
       ['10.0.0.5', true],
       ['8.8.8.8', true],
