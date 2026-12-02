@@ -122,7 +122,7 @@ await check('auth logout removes the entry from the keychain', async () => {
 });
 
 await check(
-  'native keychain can discover cloud URL aliases by service',
+  'native keychain can read and delete a legacy cloud URL target',
   async () => {
     const { Entry, findCredentials } = await import('@napi-rs/keyring');
     const service = `browserless-cli-keychain-smoke-${randomUUID()}`;
@@ -130,13 +130,20 @@ await check(
     const entry = new Entry(service, alias);
     try {
       entry.setPassword(TEST_TOKEN);
+      if (entry.getPassword() !== TEST_TOKEN) {
+        throw new Error('The native keychain did not read the exact alias.');
+      }
       if (
+        process.platform !== 'win32' &&
         !findCredentials(service).some(
           ({ account, password }) =>
             account === alias && password === TEST_TOKEN,
         )
       ) {
         throw new Error('The native keychain did not return the legacy alias.');
+      }
+      if (!entry.deletePassword() || entry.getPassword() !== null) {
+        throw new Error('The native keychain did not delete the exact alias.');
       }
     } finally {
       entry.deletePassword();

@@ -6,7 +6,7 @@ import {
   writeToKeychain,
 } from './keychain.js';
 import { PreconditionError } from '../errors.js';
-import { canonicalCloudServer, regionToServerUrl } from '../regions.js';
+import { regionToServerUrl } from '../regions.js';
 import { recordToken } from '../telemetry/token-cache.js';
 import { assertSecureServerUrl } from './server-url.js';
 
@@ -58,10 +58,7 @@ export const resolveServer = async (
     );
   }
   if (flagRegion) return regionToServerUrl(flagRegion);
-  if (flagServer)
-    return (
-      canonicalCloudServer(flagServer) ?? assertSecureServerUrl(flagServer)
-    );
+  if (flagServer) return assertSecureServerUrl(flagServer);
 
   const config = await readConfig();
   if (config.region && config.server) {
@@ -72,8 +69,7 @@ export const resolveServer = async (
     );
   }
   if (config.region) return regionToServerUrl(config.region);
-  const server = config.server ?? DEFAULT_SERVER;
-  return canonicalCloudServer(server) ?? assertSecureServerUrl(server);
+  return assertSecureServerUrl(config.server ?? DEFAULT_SERVER);
 };
 
 /**
@@ -178,7 +174,9 @@ export const persistToken = async (params: {
  * actual delete failure must surface so the user knows their token
  * survived.
  */
-export const clearToken = async (server: string): Promise<void> => {
+export const clearToken = async (
+  server: string,
+): Promise<string | undefined> => {
   const result = await deleteFromKeychain(server);
   if (!result.ok && result.reason === 'op-failed') {
     throw new PreconditionError(
@@ -191,6 +189,7 @@ export const clearToken = async (server: string): Promise<void> => {
     delete c.api_key;
     delete c.token_storage;
   });
+  return result.ok ? result.warning : undefined;
 };
 
 export const getTokenStorageMode = async (): Promise<TokenStorageMode> => {

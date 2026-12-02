@@ -36,13 +36,38 @@ interface KeyringLike {
   findCredentials(service: string): { account: string; password: string }[];
 }
 
-const legacyCloudCredentials = (keyring: KeyringLike, canonical: string) =>
-  keyring
-    .findCredentials(SERVICE_NAME)
-    .filter(
-      ({ account }) =>
-        account !== canonical && canonicalCloudServer(account) === canonical,
-    );
+const legacyCloudAccounts = (keyring: KeyringLike, canonical: string) => {
+  // Windows uses account.service targets, but CredEnumerateW only accepts
+  // prefix filters. Do not enumerate unrelated Credential Manager entries.
+  if (process.platform !== 'win32') {
+    try {
+      return {
+        accounts: keyring
+          .findCredentials(SERVICE_NAME)
+          .map(({ account }) => account)
+          .filter(
+            (account) =>
+              account !== canonical &&
+              canonicalCloudServer(account) === canonical,
+          ),
+        limited: false,
+      };
+    } catch (err) {
+      // On Linux Entry can fall back to the kernel keyring; the enumerator cannot.
+      if (
+        process.platform !== 'linux' ||
+        !/zbus error: (?:Failed to connect to address .*: (?:No such file or directory|Connection refused)|.*\b(?:ServiceUnknown|NameHasNoOwner)\b)/.test(
+          errMessage(err),
+        )
+      )
+        throw err;
+    }
+  }
+  return {
+    accounts: [`${canonical}/`, `${canonical}:443`, `${canonical}:443/`],
+    limited: true,
+  };
+};
 
 export type KeychainWriteResult =
   | { ok: true }
@@ -50,7 +75,7 @@ export type KeychainWriteResult =
   | { ok: false; reason: 'op-failed'; error: string };
 
 export type KeychainDeleteResult =
-  | { ok: true; existed: boolean }
+  | { ok: true; existed: boolean; warning?: string }
   | { ok: false; reason: 'unavailable' }
   | { ok: false; reason: 'op-failed'; error: string };
 
@@ -119,14 +144,26 @@ export const readFromKeychain = async (
     const canonical = canonicalCloudServer(account);
     const entry = new k.Entry(SERVICE_NAME, canonical ?? account);
     const password = entry.getPassword();
-    return {
-      ok: true,
-      value:
-        password ??
-        (canonical
-          ? (legacyCloudCredentials(k, canonical)[0]?.password ?? null)
-          : null),
-    };
+    if (password !== null || !canonical) return { ok: true, value: password };
+    if (account !== canonical) {
+      const exact = new k.Entry(SERVICE_NAME, account).getPassword();
+      if (exact !== null) return { ok: true, value: exact };
+    }
+    const { accounts } = legacyCloudAccounts(k, canonical);
+    const passwords = new Set(
+      accounts
+        .filter((key) => key !== account)
+        .map((key) => new k.Entry(SERVICE_NAME, key).getPassword())
+        .filter((value) => value !== null),
+    );
+    if (passwords.size > 1)
+      return {
+        ok: false,
+        reason: 'op-failed',
+        error:
+          'Multiple legacy credentials match this region. Use the original --server URL or sign in again.',
+      };
+    return { ok: true, value: [...passwords][0] ?? null };
   } catch (err) {
     return { ok: false, reason: 'op-failed', error: errMessage(err) };
   }
@@ -157,15 +194,21 @@ export const deleteFromKeychain = async (
   if (!k) return { ok: false, reason: 'unavailable' };
   try {
     const canonical = canonicalCloudServer(account);
-    const aliases = canonical ? legacyCloudCredentials(k, canonical) : [];
+    const { accounts, limited } = canonical
+      ? legacyCloudAccounts(k, canonical)
+      : { accounts: [], limited: false };
     let existed = false;
-    for (const key of [
-      ...aliases.map(({ account }) => account),
-      canonical ?? account,
-    ]) {
+    for (const key of new Set([...accounts, account, canonical ?? account])) {
       existed = new k.Entry(SERVICE_NAME, key).deletePassword() || existed;
     }
-    return { ok: true, existed };
+    return limited
+      ? {
+          ok: true,
+          existed,
+          warning:
+            'Could not search for other legacy aliases. To clear a token saved under another URL spelling, rerun auth logout with that exact --server URL.',
+        }
+      : { ok: true, existed };
   } catch (err) {
     return { ok: false, reason: 'op-failed', error: errMessage(err) };
   }

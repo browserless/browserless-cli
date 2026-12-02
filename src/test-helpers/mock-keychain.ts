@@ -15,6 +15,7 @@ export interface FakeKeychain {
   getPassword: sinon.SinonStub;
   setPassword: sinon.SinonStub;
   deletePassword: sinon.SinonStub;
+  findCredentials: sinon.SinonStub;
 }
 
 const buildEntryConstructor = (fake: FakeKeychain) =>
@@ -62,12 +63,16 @@ export const installFakeKeychain = (
         store.delete(account);
         return had;
       }),
+    findCredentials: sinon
+      .stub()
+      .callsFake(() =>
+        Array.from(store, ([account, password]) => ({ account, password })),
+      ),
   };
 
   __setKeyringForTests({
     Entry: buildEntryConstructor(fake),
-    findCredentials: () =>
-      Array.from(store, ([account, password]) => ({ account, password })),
+    findCredentials: fake.findCredentials,
   });
   return fake;
 };

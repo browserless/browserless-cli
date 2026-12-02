@@ -27,14 +27,16 @@ export const storeValidatedToken = async (
 };
 
 export const signInAndStoreKey = async ({
-  server,
+  server: requestedServer,
   openBrowser,
 }: {
   server: string;
   openBrowser: boolean;
 }): Promise<void> => {
+  const canonical = canonicalCloudServer(requestedServer);
+  const server = canonical ?? requestedServer;
   if (
-    !canonicalCloudServer(server) &&
+    !canonical &&
     (!process.env[MCP_URL_ENV]?.trim() || !isSignInBase(server))
   ) {
     throw new PreconditionError(
