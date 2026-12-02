@@ -2,6 +2,7 @@ import { expect } from 'chai';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import sinon from 'sinon';
+import { signInAndStoreKey } from '../cli-utils/browser-sign-in.js';
 import { setupTempHome, type TempHome } from '../test-helpers/temp-home.js';
 import {
   AGENT_CLIENTS,
@@ -26,6 +27,8 @@ describe('agent setup helpers', () => {
     home = await setupTempHome();
     sinon.stub(process, 'env').value({
       ...process.env,
+      CLAUDE_CONFIG_DIR: undefined,
+      BROWSERLESS_MCP_URL: undefined,
       OPENCODE_CONFIG_DIR: undefined,
       XDG_CONFIG_HOME: undefined,
     });
@@ -61,6 +64,55 @@ describe('agent setup helpers', () => {
       ['OpenCode', path.join(home.path, '.config/opencode/skills/browserless')],
     ]);
   });
+
+  it('classifies equivalent cloud URLs without accepting a non-root endpoint', async () => {
+    process.env.BROWSERLESS_API_URL = 'https://example.com';
+    await expectError(
+      signInAndStoreKey({
+        server: 'HTTPS://PRODUCTION-SFO.BROWSERLESS.IO:443/',
+        openBrowser: false,
+      }),
+      'untrusted-api-url',
+      /BROWSERLESS_API_URL/,
+    );
+    await expectError(
+      signInAndStoreKey({
+        server: 'https://production-sfo.browserless.io/custom',
+        openBrowser: false,
+      }),
+      'browser-login-unsupported-server',
+      /self-hosted/,
+    );
+  });
+
+  it('uses the configured Claude directory for personal skills', () => {
+    const custom = path.join(home.path, 'claude-custom');
+    process.env.CLAUDE_CONFIG_DIR = custom;
+    expect(skillDir('claude-code', home.path)).to.equal(
+      path.join(custom, 'skills/browserless'),
+    );
+  });
+
+  for (const [scope, file] of [
+    ['Project config (shared via .mcp.json)', '.mcp.json'],
+    ['Local config (private to you in this project)', '.claude.json'],
+  ]) {
+    it(`warns without adding a shadowed Claude registration for ${scope}`, async () => {
+      const run = sinon.stub(mcpConfigDeps, 'run').resolves({
+        code: 0,
+        stderr: '',
+        stdout: `browserless:\n  Scope: ${scope}\n`,
+      });
+      const stderr = sinon.stub(process.stderr, 'write');
+      expect(await installMcpServer('claude-code', endpoint)).to.equal(
+        'already-configured',
+      );
+      expect(String(stderr.firstCall?.args[0]))
+        .to.include(file)
+        .and.include('shadows');
+      expect(run.calledOnce).to.equal(true);
+    });
+  }
 
   it('registers Claude only after a lookup and inherits interactive input for the add', async () => {
     const run = sinon.stub(mcpConfigDeps, 'run');
@@ -172,6 +224,21 @@ describe('agent setup helpers', () => {
     ['cursor', '.cursor/mcp.json', 'mcpServers'],
     ['opencode', '.config/opencode/opencode.json', 'mcp'],
   ] as const) {
+    it(`keeps mode 0600 when replacing ${client} settings`, async function () {
+      if (process.platform === 'win32') this.skip();
+      const file = path.join(home.path, filename);
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(file, '{}', { mode: 0o600 });
+      await fs.chmod(file, 0o600);
+      const before = await fs.stat(file);
+      expect(await installMcpServer(client, endpoint, home.path)).to.equal(
+        'added',
+      );
+      const after = await fs.stat(file);
+      expect(after.mode & 0o777).to.equal(0o600);
+      expect([after.uid, after.gid]).to.deep.equal([before.uid, before.gid]);
+    });
+
     it(`prints the close-app hint only when editing existing ${client} settings`, async () => {
       const file = path.join(home.path, filename);
       const stderr = sinon.stub(process.stderr, 'write');

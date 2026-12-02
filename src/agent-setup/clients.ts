@@ -39,7 +39,9 @@ export const skillDir = (client: AgentClient, home = os.homedir()): string =>
   path.join(
     client === 'opencode'
       ? openCodeConfigDir(home)
-      : path.join(home, skillRoots[client]),
+      : client === 'claude-code' && process.env.CLAUDE_CONFIG_DIR
+        ? process.env.CLAUDE_CONFIG_DIR
+        : path.join(home, skillRoots[client]),
     'skills',
     'browserless',
   );

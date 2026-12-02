@@ -56,7 +56,20 @@ export async function installMcpServer(
         'client-not-installed',
       );
     }
-    if (existing.code === 0) return 'already-configured';
+    if (existing.code === 0) {
+      if (cmd === 'claude') {
+        const scope = /^[\t ]*Scope:[\t ]+(Project|Local) config\b/im
+          .exec(existing.stdout ?? '')?.[1]
+          ?.toLowerCase();
+        if (scope) {
+          const file = scope === 'project' ? '.mcp.json' : '.claude.json';
+          process.stderr.write(
+            `The Claude Code ${scope} Browserless entry in ${file} shadows a user-level registration. Setup left it unchanged.\n`,
+          );
+        }
+      }
+      return 'already-configured';
+    }
 
     const added = await run(registrationArgs(cmd, url), true);
     if (added !== 'not-found' && added.code === 0) return 'added';
@@ -147,9 +160,12 @@ async function mergeConfig(
         if (!original || !current) return original === current;
         return (
           original.stat.mode === current.stat.mode &&
+          original.stat.uid === current.stat.uid &&
+          original.stat.gid === current.stat.gid &&
           original.contents.equals(current.contents)
         );
       },
+      original?.stat,
     );
     if (written) return 'added';
   }

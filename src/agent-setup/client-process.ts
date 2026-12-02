@@ -30,7 +30,8 @@ export const registrationArgs = (cmd: McpCommand, url: string): string[] => [
 type SpawnResult = Pick<
   SpawnSyncReturns<string>,
   'status' | 'stderr' | 'error'
->;
+> &
+  Partial<Pick<SpawnSyncReturns<string>, 'stdout'>>;
 export const processDeps = {
   platform: process.platform,
   spawn: (
@@ -44,7 +45,7 @@ export async function runClient(
   cmd: McpCommand,
   args: string[],
   { inherit }: { inherit: boolean },
-): Promise<{ code: number; stderr: string } | 'not-found'> {
+): Promise<{ code: number; stderr: string; stdout?: string } | 'not-found'> {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(
       ([key]) => key.toUpperCase() !== 'BROWSERLESS_TOKEN',
@@ -55,7 +56,7 @@ export async function runClient(
     encoding: 'utf8',
     stdio: [
       inherit ? 'inherit' : 'ignore',
-      inherit ? 'inherit' : 'ignore',
+      inherit ? 'inherit' : 'pipe',
       'pipe',
     ],
     timeout: inherit ? undefined : 15_000,
@@ -107,7 +108,11 @@ export async function runClient(
   }
   if (result.error || result.status === null)
     throw new Error('Could not run the agent CLI.');
-  return { code: result.status, stderr: result.stderr ?? '' };
+  return {
+    code: result.status,
+    stderr: result.stderr ?? '',
+    ...(result.stdout ? { stdout: result.stdout } : {}),
+  };
 }
 
 export const mcpConfigDeps = { run: runClient };

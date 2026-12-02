@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { errorCodeOf } from '../errors.js';
 
 export async function atomicWrite(
   file: string,
   contents: string | Buffer,
   mode?: number,
   canReplace?: () => Promise<boolean>,
+  owner?: { uid: number; gid: number },
 ): Promise<boolean> {
   const dir = path.dirname(file);
   await fs.mkdir(dir, { recursive: true });
@@ -16,6 +18,15 @@ export async function atomicWrite(
   try {
     try {
       await handle.writeFile(contents);
+      if (owner && process.platform !== 'win32') {
+        const { uid, gid } = await handle.stat();
+        if (owner.uid !== uid || owner.gid !== gid) {
+          await handle.chown(owner.uid, owner.gid).catch((err: unknown) => {
+            if (!['EPERM', 'EACCES'].includes(errorCodeOf(err) ?? ''))
+              throw err;
+          });
+        }
+      }
     } finally {
       await handle.close();
     }

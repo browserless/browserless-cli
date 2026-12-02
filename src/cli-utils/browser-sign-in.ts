@@ -34,7 +34,9 @@ export const signInAndStoreKey = async ({
   openBrowser: boolean;
 }): Promise<void> => {
   if (
-    !Object.values<string>(REGION_URLS).includes(server) &&
+    !Object.values(REGION_URLS).some(
+      (region) => URL.parse(server)?.href === new URL(region).href,
+    ) &&
     (!process.env[MCP_URL_ENV]?.trim() || !isSignInBase(server))
   ) {
     throw new PreconditionError(
