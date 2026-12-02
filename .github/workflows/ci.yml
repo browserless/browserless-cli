@@ -166,6 +166,14 @@ jobs:
         env:
           CI: 'true'
 
+      - if: runner.os == 'Windows' || (runner.os == 'Linux' && matrix.node == '')
+        name: Smoke — legacy keychain without credential listing
+        run: node scripts/cli-keychain-legacy-smoke.mjs
+        env:
+          CI: 'true'
+          # Prevent D-Bus autostart so the Linux native module uses keyutils.
+          DBUS_SESSION_BUS_ADDRESS: unix:path=/nonexistent/browserless-smoke-bus
+
       # ──── Per-OS prerequisites for discovery smoke ─────────────────────
       # Linux installs three browsers: Brave + Edge get full inspect-mode
       # tests; Snap Chromium gets a lookup-only test because Snap
