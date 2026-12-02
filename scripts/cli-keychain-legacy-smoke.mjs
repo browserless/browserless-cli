@@ -4,6 +4,8 @@ import { Entry, findCredentials } from '@napi-rs/keyring';
 import { clearToken, resolveToken } from '../build/auth/store.js';
 import { setupSmokeEnv } from './lib/setup.mjs';
 
+process.env.BROWSERLESS_TELEMETRY_DISABLED = '1';
+
 assert.ok(['linux', 'win32'].includes(process.platform));
 if (process.platform === 'linux') {
   assert.throws(
