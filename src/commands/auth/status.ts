@@ -15,7 +15,10 @@ interface Options {
 }
 
 const action = async (opts: Options): Promise<void> => {
-  const server = await resolveServer({ server: opts.server, region: opts.region });
+  const server = await resolveServer({
+    server: opts.server,
+    region: opts.region,
+  });
   const storage = await getTokenStorageMode();
   const keychain = await keychainAvailable();
 
@@ -27,7 +30,7 @@ const action = async (opts: Options): Promise<void> => {
   try {
     resolved = await resolveToken({ server });
   } catch (err) {
-    if (err instanceof PreconditionError) {
+    if (err instanceof PreconditionError && err.code === 'no-token') {
       console.log(`token:            (none — run \`browserless auth login\`)`);
       return;
     }
