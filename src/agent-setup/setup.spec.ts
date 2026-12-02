@@ -172,6 +172,27 @@ describe('agent setup helpers', () => {
     ['cursor', '.cursor/mcp.json', 'mcpServers'],
     ['opencode', '.config/opencode/opencode.json', 'mcp'],
   ] as const) {
+    it(`prints the close-app hint only when editing existing ${client} settings`, async () => {
+      const file = path.join(home.path, filename);
+      const stderr = sinon.stub(process.stderr, 'write');
+      const hint = `Close ${clientLabel(client)}`;
+      const hints = () =>
+        stderr.args.filter(([line]) => String(line).includes(hint));
+      expect(await installMcpServer(client, endpoint, home.path)).to.equal(
+        'added',
+      );
+      expect(hints()).to.have.lengthOf(0);
+      expect(await installMcpServer(client, endpoint, home.path)).to.equal(
+        'already-configured',
+      );
+      expect(hints()).to.have.lengthOf(0);
+      await fs.writeFile(file, '{}');
+      expect(await installMcpServer(client, endpoint, home.path)).to.equal(
+        'added',
+      );
+      expect(hints()).to.have.lengthOf(1);
+    });
+
     for (const edits of [1, 2]) {
       it(`preserves ${edits} intervening ${client} config edits`, async () => {
         const file = path.join(home.path, filename);

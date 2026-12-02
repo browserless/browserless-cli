@@ -108,6 +108,7 @@ async function mergeConfig(
     return undefined;
   };
 
+  let warned = false;
   for (let attempt = 0; attempt < 2; attempt++) {
     const original = await snapshot();
     let config: unknown =
@@ -131,6 +132,12 @@ async function mergeConfig(
       ...config,
       [key]: { ...entries, browserless: { ...entry, url } },
     };
+    if (original && !warned) {
+      process.stderr.write(
+        `Close ${clientLabel(client)} before running browserless init to avoid overwriting a concurrent config save.\n`,
+      );
+      warned = true;
+    }
     const written = await configWriter.atomicWrite(
       target,
       `${JSON.stringify(updated, null, 2)}\n`,
