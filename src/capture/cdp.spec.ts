@@ -28,11 +28,14 @@ describe('capture/cdp', () => {
       ['.example.com', false],
       ['www.example.com', false],
       ['sub.example.co.uk', false],
+      ['.example.com.', false],
 
       // localhost and friends
       ['localhost', true],
       ['.localhost', true],
       ['sub.localhost', true],
+      ['localhost.', true],
+      ['localhost..', true],
 
       // mDNS / corp-style suffixes (mirror server filter — these
       // commonly carry corp SSO state that must not leak)
@@ -40,11 +43,15 @@ describe('capture/cdp', () => {
       ['.my-laptop.local', true],
       ['service.internal', true],
       ['nested.svc.internal', true],
+      ['service.INTERNAL', true],
+      ['.my-laptop.local.', true],
+      ['corp.internal..', true],
 
       // IPv4 literals — block all of them, even the public ranges. The
       // CLI uploads cookies to a *cloud* account; an IP-literal Host
       // cookie almost certainly won't apply there.
       ['127.0.0.1', true],
+      ['127.0.0.1..', true],
       ['192.168.1.10', true],
       ['10.0.0.5', true],
       ['8.8.8.8', true],
@@ -88,6 +95,7 @@ describe('capture/cdp', () => {
     it('delegates to isPrivateCookieDomain for the hostname', () => {
       expect(isPrivateOrigin('http://localhost')).to.be.true;
       expect(isPrivateOrigin('https://service.internal')).to.be.true;
+      expect(isPrivateOrigin('https://service.internal.:8443')).to.be.true;
       expect(isPrivateOrigin('http://192.168.1.1')).to.be.true;
     });
 
@@ -214,10 +222,10 @@ describe('capture/cdp', () => {
     it('filters out private origins (localhost, IPv4 literals, internal)', async () => {
       await writeLog(
         '000003.log',
-        'https://example.com http://localhost https://127.0.0.1 https://corp.internal',
+        'https://example.com.:8443 http://localhost https://127.0.0.1 https://corp.internal',
       );
       const out = await enumerateLocalStorageOrigins(temp);
-      expect(out).to.deep.equal(['https://example.com']);
+      expect(out).to.deep.equal(['https://example.com.:8443']);
     });
 
     it('filters out vendor NTP origins like ntp.msn.com', async () => {
