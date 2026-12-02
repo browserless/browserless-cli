@@ -149,7 +149,7 @@ export const readFromKeychain = async (
       const exact = new k.Entry(SERVICE_NAME, account).getPassword();
       if (exact !== null) return { ok: true, value: exact };
     }
-    const { accounts } = legacyCloudAccounts(k, canonical);
+    const { accounts, limited } = legacyCloudAccounts(k, canonical);
     const passwords = new Set(
       accounts
         .filter((key) => key !== account)
@@ -163,6 +163,10 @@ export const readFromKeychain = async (
         error:
           'Multiple legacy credentials match this region. Use the original --server URL or sign in again.',
       };
+    if (limited && passwords.size === 0)
+      console.warn(
+        '! Sign-ins saved by older versions under a different URL spelling cannot be found automatically. Use --server <exact URL> or sign in again.',
+      );
     return { ok: true, value: [...passwords][0] ?? null };
   } catch (err) {
     return { ok: false, reason: 'op-failed', error: errMessage(err) };

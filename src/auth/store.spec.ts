@@ -173,6 +173,33 @@ describe('auth/store', () => {
   });
 
   describe('resolveToken priority', () => {
+    it('warns once only when bounded legacy lookup misses', async () => {
+      const server = 'https://production-sfo.browserless.io';
+      const platform = sinon.stub(process, 'platform').value('win32');
+      const warn = sinon.stub(console, 'warn');
+      try {
+        installFakeKeychain({ [` ${server} `]: 'unlisted' });
+        await expectRejects(() => resolveToken({ server }), PreconditionError);
+        expect(warn.args).to.have.lengthOf(1);
+        expect(warn.firstCall.args[0]).to.match(
+          /older.*URL spelling.*--server <exact URL>.*sign in again/i,
+        );
+        warn.resetHistory();
+
+        installFakeKeychain({ [`${server}/`]: 'known' });
+        expect((await resolveToken({ server })).token).to.equal('known');
+        expect(warn.called).to.be.false;
+
+        platform.value('darwin');
+        installFakeKeychain();
+        await expectRejects(() => resolveToken({ server }), PreconditionError);
+        expect(warn.called).to.be.false;
+      } finally {
+        warn.restore();
+        platform.restore();
+      }
+    });
+
     it('prefers the explicitly selected cloud alias before other legacy credentials', async () => {
       const server = 'https://production-sfo.browserless.io';
       installFakeKeychain({
