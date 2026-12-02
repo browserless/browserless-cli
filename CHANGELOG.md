@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.8.0](https://github.com/browserless/browserless-cli/compare/v0.7.0...v0.8.0) (2026-12-02)
+
+
+### Features
+
+* ask which browser profile to capture ([#5](https://github.com/browserless/browserless-cli/issues/5)) ([c1dc68b](https://github.com/browserless/browserless-cli/commit/c1dc68b84e437795cae1d3f389abfb6eb88590a2))
+
+
+### Bug Fixes
+
+* **capture:** normalize hostnames for filtering ([#10](https://github.com/browserless/browserless-cli/issues/10)) ([fa50080](https://github.com/browserless/browserless-cli/commit/fa5008012379b85b716cd6ea6be126dd391e8029))
+
 ## 0.7.0 (2026-11-20)
 
 
