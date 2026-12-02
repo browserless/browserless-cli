@@ -109,6 +109,10 @@ describe('auth login telemetry', () => {
           { from: 'user' },
         );
         await callback;
+        expect(getRecordedToken()).to.deep.equal({
+          token: 'fresh-key',
+          server: cloudServer ? sfo : stub.url,
+        });
         if (cloudServer) {
           await program.parseAsync(['status', '--region', 'sfo'], {
             from: 'user',
@@ -116,10 +120,6 @@ describe('auth login telemetry', () => {
           expect(log.args.flat()).to.include('token source:     keychain');
           expect(log.args.flat()).to.include('token check:      valid');
         }
-        expect(getRecordedToken()).to.deep.equal({
-          token: 'fresh-key',
-          server: cloudServer ? sfo : stub.url,
-        });
         expect(
           stub.recorded.find((r) => r.url === '/graphql')?.headers
             .authorization,
