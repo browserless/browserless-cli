@@ -172,6 +172,24 @@ describe('auth/store', () => {
   });
 
   describe('resolveToken priority', () => {
+    it('uses a legacy cloud alias only when the canonical credential is absent', async () => {
+      const server = 'https://production-sfo.browserless.io';
+      const alias = 'HTTPS://PRODUCTION-SFO.BROWSERLESS.IO/ ';
+      const kc = installFakeKeychain({ [alias]: 'legacy-tok' });
+      expect(await resolveToken({ server })).to.deep.equal({
+        source: 'keychain',
+        token: 'legacy-tok',
+      });
+      await persistToken({ server: alias, token: 'canonical-tok' });
+      expect(kc.getPassword('@browserless.io/cli', alias)).to.equal(
+        'legacy-tok',
+      );
+      expect(await resolveToken({ server: alias })).to.deep.equal({
+        source: 'keychain',
+        token: 'canonical-tok',
+      });
+    });
+
     it('flag wins over everything', async () => {
       process.env.BROWSERLESS_TOKEN = 'env-tok';
       installFakeKeychain({ 'https://x.example.com': 'kc-tok' });
@@ -291,6 +309,29 @@ describe('auth/store', () => {
   });
 
   describe('clearToken', () => {
+    it('clears only the selected cloud region root and its aliases', async () => {
+      const server = 'https://production-sfo.browserless.io';
+      const alias = `${server}/`;
+      const spacedAlias = 'HTTPS://PRODUCTION-SFO.BROWSERLESS.IO ';
+      const path = `${server}/custom`;
+      const other = 'https://production-lon.browserless.io/';
+      const kc = installFakeKeychain({
+        [server]: 'canonical-tok',
+        [alias]: 'legacy-tok',
+        [spacedAlias]: 'spaced-tok',
+        [path]: 'path-tok',
+        [other]: 'other-tok',
+      });
+      await clearToken(server);
+      for (const account of [server, alias, spacedAlias]) {
+        expect(kc.getPassword('@browserless.io/cli', account)).to.equal(null);
+      }
+      expect((await resolveToken({ server: path })).token).to.equal('path-tok');
+      expect((await resolveToken({ server: other })).token).to.equal(
+        'other-tok',
+      );
+    });
+
     it('removes from both keychain and config', async () => {
       const kc = installFakeKeychain({ 'https://x.example.com': 'kc-tok' });
       await writeConfig({ api_key: 'file-tok', token_storage: 'keychain' });

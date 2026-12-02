@@ -50,19 +50,25 @@ export const installFakeKeychain = (
     getPassword: sinon.stub().callsFake((_service: string, account: string) => {
       return store.has(account) ? store.get(account)! : null;
     }),
-    setPassword: sinon.stub().callsFake(
-      (_service: string, account: string, password: string) => {
+    setPassword: sinon
+      .stub()
+      .callsFake((_service: string, account: string, password: string) => {
         store.set(account, password);
-      },
-    ),
-    deletePassword: sinon.stub().callsFake((_service: string, account: string) => {
-      const had = store.has(account);
-      store.delete(account);
-      return had;
-    }),
+      }),
+    deletePassword: sinon
+      .stub()
+      .callsFake((_service: string, account: string) => {
+        const had = store.has(account);
+        store.delete(account);
+        return had;
+      }),
   };
 
-  __setKeyringForTests({ Entry: buildEntryConstructor(fake) as never });
+  __setKeyringForTests({
+    Entry: buildEntryConstructor(fake),
+    findCredentials: () =>
+      Array.from(store, ([account, password]) => ({ account, password })),
+  });
   return fake;
 };
 
@@ -104,7 +110,7 @@ export const installThrowingKeychain = (
       return throwIt();
     }
   };
-  __setKeyringForTests({ Entry: Entry as never });
+  __setKeyringForTests({ Entry, findCredentials: throwIt });
 };
 
 /** Restore the cached keyring instance to "load on next call". */

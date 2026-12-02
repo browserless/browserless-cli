@@ -15,6 +15,7 @@
  * is the server URL so one host can hold credentials for multiple
  * Browserless deployments side by side.
  */
+import { canonicalCloudServer } from '../regions.js';
 import { errMessage } from '../utils/errors.js';
 
 const SERVICE_NAME = '@browserless.io/cli';
@@ -32,7 +33,16 @@ interface EntryLike {
 
 interface KeyringLike {
   Entry: new (service: string, account: string) => EntryLike;
+  findCredentials(service: string): { account: string; password: string }[];
 }
+
+const legacyCloudCredentials = (keyring: KeyringLike, canonical: string) =>
+  keyring
+    .findCredentials(SERVICE_NAME)
+    .filter(
+      ({ account }) =>
+        account !== canonical && canonicalCloudServer(account) === canonical,
+    );
 
 export type KeychainWriteResult =
   | { ok: true }
@@ -72,8 +82,7 @@ const loadKeyring = async (): Promise<KeyringLike | null> => {
   }
   try {
     const mod = (await import('@napi-rs/keyring')) as unknown as
-      | KeyringLike
-      | { default: KeyringLike };
+      KeyringLike | { default: KeyringLike };
     cached = 'default' in mod ? mod.default : (mod as KeyringLike);
   } catch {
     cached = null;
@@ -107,8 +116,17 @@ export const readFromKeychain = async (
   const k = await loadKeyring();
   if (!k) return { ok: false, reason: 'unavailable' };
   try {
-    const entry = new k.Entry(SERVICE_NAME, account);
-    return { ok: true, value: entry.getPassword() };
+    const canonical = canonicalCloudServer(account);
+    const entry = new k.Entry(SERVICE_NAME, canonical ?? account);
+    const password = entry.getPassword();
+    return {
+      ok: true,
+      value:
+        password ??
+        (canonical
+          ? (legacyCloudCredentials(k, canonical)[0]?.password ?? null)
+          : null),
+    };
   } catch (err) {
     return { ok: false, reason: 'op-failed', error: errMessage(err) };
   }
@@ -121,7 +139,10 @@ export const writeToKeychain = async (
   const k = await loadKeyring();
   if (!k) return { ok: false, reason: 'unavailable' };
   try {
-    const entry = new k.Entry(SERVICE_NAME, account);
+    const entry = new k.Entry(
+      SERVICE_NAME,
+      canonicalCloudServer(account) ?? account,
+    );
     entry.setPassword(secret);
     return { ok: true };
   } catch (err) {
@@ -135,8 +156,15 @@ export const deleteFromKeychain = async (
   const k = await loadKeyring();
   if (!k) return { ok: false, reason: 'unavailable' };
   try {
-    const entry = new k.Entry(SERVICE_NAME, account);
-    const existed = entry.deletePassword();
+    const canonical = canonicalCloudServer(account);
+    const aliases = canonical ? legacyCloudCredentials(k, canonical) : [];
+    let existed = false;
+    for (const key of [
+      ...aliases.map(({ account }) => account),
+      canonical ?? account,
+    ]) {
+      existed = new k.Entry(SERVICE_NAME, key).deletePassword() || existed;
+    }
     return { ok: true, existed };
   } catch (err) {
     return { ok: false, reason: 'op-failed', error: errMessage(err) };

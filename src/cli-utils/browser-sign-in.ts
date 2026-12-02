@@ -3,7 +3,7 @@ import { validateToken } from '../api/auth.js';
 import { signInWithBrowser } from '../api/browser-login.js';
 import { persistToken } from '../auth/store.js';
 import { ApiError, PreconditionError } from '../errors.js';
-import { REGION_URLS } from '../regions.js';
+import { canonicalCloudServer } from '../regions.js';
 import { recordToken } from '../telemetry/token-cache.js';
 import {
   apiBaseUrl,
@@ -34,9 +34,7 @@ export const signInAndStoreKey = async ({
   openBrowser: boolean;
 }): Promise<void> => {
   if (
-    !Object.values(REGION_URLS).some(
-      (region) => URL.parse(server)?.href === new URL(region).href,
-    ) &&
+    !canonicalCloudServer(server) &&
     (!process.env[MCP_URL_ENV]?.trim() || !isSignInBase(server))
   ) {
     throw new PreconditionError(

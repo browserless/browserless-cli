@@ -19,6 +19,12 @@ export const REGION_URLS = {
   ams: 'https://production-ams.browserless.io',
 } as const;
 
+export const canonicalCloudServer = (server: string): string | undefined => {
+  const url = URL.parse(server.trim());
+  const root = url?.href.replace(/\/+$/, '');
+  return Object.values(REGION_URLS).find((region) => region === root);
+};
+
 export type RegionCode = keyof typeof REGION_URLS;
 
 export const KNOWN_REGIONS = Object.keys(REGION_URLS) as RegionCode[];

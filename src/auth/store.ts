@@ -6,7 +6,7 @@ import {
   writeToKeychain,
 } from './keychain.js';
 import { PreconditionError } from '../errors.js';
-import { regionToServerUrl } from '../regions.js';
+import { canonicalCloudServer, regionToServerUrl } from '../regions.js';
 import { recordToken } from '../telemetry/token-cache.js';
 import { assertSecureServerUrl } from './server-url.js';
 
@@ -58,7 +58,10 @@ export const resolveServer = async (
     );
   }
   if (flagRegion) return regionToServerUrl(flagRegion);
-  if (flagServer) return assertSecureServerUrl(flagServer);
+  if (flagServer)
+    return (
+      canonicalCloudServer(flagServer) ?? assertSecureServerUrl(flagServer)
+    );
 
   const config = await readConfig();
   if (config.region && config.server) {
@@ -69,7 +72,8 @@ export const resolveServer = async (
     );
   }
   if (config.region) return regionToServerUrl(config.region);
-  return assertSecureServerUrl(config.server ?? DEFAULT_SERVER);
+  const server = config.server ?? DEFAULT_SERVER;
+  return canonicalCloudServer(server) ?? assertSecureServerUrl(server);
 };
 
 /**

@@ -17,6 +17,7 @@
  * Run after `npm link`:
  *   $ npm run build && npm link && node scripts/cli-keychain-smoke.mjs
  */
+import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { runCli } from './lib/run-cli.mjs';
 import { createCheckHarness } from './lib/check.mjs';
@@ -74,7 +75,9 @@ let usedKeychain = false;
 await check('auth login (valid token) reports keychain backend', async () => {
   const r = await run(['auth', 'login', TEST_TOKEN]);
   if (r.status !== 0) {
-    throw new Error(`exit ${r.status}\nstderr: ${r.stderr}\nstdout: ${r.stdout}`);
+    throw new Error(
+      `exit ${r.status}\nstderr: ${r.stderr}\nstdout: ${r.stdout}`,
+    );
   }
   // The CLI prints either "saved to keychain" or "saved to file" depending
   // on the runtime detection. With keychain enabled, we expect "keychain".
@@ -87,7 +90,9 @@ await check('auth login (valid token) reports keychain backend', async () => {
         `Did the CI setup step start a credential service for this platform?`,
     );
   } else {
-    throw new Error(`Could not infer storage backend from output:\n${r.stdout}`);
+    throw new Error(
+      `Could not infer storage backend from output:\n${r.stdout}`,
+    );
   }
 });
 
@@ -110,9 +115,34 @@ await check('auth logout removes the entry from the keychain', async () => {
   }
   const status = await run(['auth', 'status']);
   if (/logged in|authenticated/i.test(status.stdout)) {
-    throw new Error(`auth status after logout still reports logged-in:\n${status.stdout}`);
+    throw new Error(
+      `auth status after logout still reports logged-in:\n${status.stdout}`,
+    );
   }
 });
+
+await check(
+  'native keychain can discover cloud URL aliases by service',
+  async () => {
+    const { Entry, findCredentials } = await import('@napi-rs/keyring');
+    const service = `browserless-cli-keychain-smoke-${randomUUID()}`;
+    const alias = 'HTTPS://PRODUCTION-SFO.BROWSERLESS.IO/ ';
+    const entry = new Entry(service, alias);
+    try {
+      entry.setPassword(TEST_TOKEN);
+      if (
+        !findCredentials(service).some(
+          ({ account, password }) =>
+            account === alias && password === TEST_TOKEN,
+        )
+      ) {
+        throw new Error('The native keychain did not return the legacy alias.');
+      }
+    } finally {
+      entry.deletePassword();
+    }
+  },
+);
 
 // Defensive cleanup — even if assertions fail, make sure we don't leave
 // a stray credential entry on the runner (matters less for ephemeral CI
