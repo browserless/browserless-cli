@@ -137,7 +137,12 @@ async function windowsClientPath(
         if (ext !== 'cmd') return file;
         shim = file;
       } catch (err) {
-        if (!['ENOENT', 'ENOTDIR'].includes(errorCodeOf(err) ?? '')) throw err;
+        if (
+          !['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM'].includes(
+            errorCodeOf(err) ?? '',
+          )
+        )
+          throw err;
       }
     }
   }

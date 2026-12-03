@@ -62,10 +62,16 @@ describe('agent setup child process', () => {
   it('launches a Windows .cmd shim through an absolute shell only for allowed arguments', async () => {
     const home = await setupTempHome();
     const oldPath = process.env.PATH;
-    process.env.PATH = home.path;
+    const denied = path.join(home.path, 'denied');
+    process.env.PATH = `${home.path};${denied}`;
     try {
       const shim = path.join(home.path, 'codex.cmd');
       await fs.writeFile(shim, '');
+      sinon
+        .stub(fs, 'stat')
+        .callThrough()
+        .withArgs(path.join(denied, 'codex.com'))
+        .rejects(Object.assign(new Error(), { code: 'EACCES' }));
       sinon.stub(processDeps, 'platform').value('win32');
       const spawn = sinon.stub(processDeps, 'spawn');
       spawn.returns({ status: 0, stderr: 'private' });
