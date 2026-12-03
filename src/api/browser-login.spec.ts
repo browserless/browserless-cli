@@ -1,9 +1,29 @@
 import { expect } from 'chai';
-import { signInWithBrowser } from './browser-login.js';
+import { ChildProcess } from 'node:child_process';
+import sinon from 'sinon';
+import { browserLoginDeps, signInWithBrowser } from './browser-login.js';
 import {
   startStubServer,
   type StubServer,
 } from '../test-helpers/stub-server.js';
+
+it('opens the Windows sign-in URL with the System32 helper', () => {
+  const sandbox = sinon.createSandbox();
+  try {
+    sandbox.stub(process, 'platform').value('win32');
+    const launch = sandbox
+      .stub(browserLoginDeps, 'spawn')
+      .returns(new ChildProcess());
+    const url = 'https://example.com/sign-in';
+    browserLoginDeps.openUrl(url);
+    expect(launch.firstCall.args.slice(0, 2)).to.deep.equal([
+      `${process.env.SystemRoot || 'C:\\Windows'}\\System32\\rundll32.exe`,
+      ['url.dll,FileProtocolHandler', url],
+    ]);
+  } finally {
+    sandbox.restore();
+  }
+});
 
 describe('browser sign-in', () => {
   let service: StubServer;

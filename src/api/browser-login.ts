@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { ApiError, PreconditionError } from '../errors.js';
 import { isSignInBase } from '../utils/browserless-hosts.js';
 import { onInterrupt } from '../utils/interrupt.js';
+import { windowsSystemExe } from '../utils/windows-system-exe.js';
 import { signInJson } from './sign-in-json.js';
 
 const unavailable =
@@ -14,14 +15,15 @@ const unavailableError = () =>
 export const SIGN_IN_TIMEOUT_MS = 300_000;
 
 export const browserLoginDeps = {
+  spawn,
   openUrl: (url: string): void => {
     const [command, ...args] =
       process.platform === 'darwin'
         ? ['open']
         : process.platform === 'win32'
-          ? ['rundll32', 'url.dll,FileProtocolHandler']
+          ? [windowsSystemExe('rundll32.exe'), 'url.dll,FileProtocolHandler']
           : ['xdg-open'];
-    const child = spawn(command, [...args, url], {
+    const child = browserLoginDeps.spawn(command, [...args, url], {
       detached: true,
       stdio: 'ignore',
     });

@@ -6,6 +6,7 @@ import {
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { errorCodeOf } from '../errors.js';
+import { windowsSystemExe } from '../utils/windows-system-exe.js';
 
 export type McpCommand = 'claude' | 'codex';
 export const getArgs = ['mcp', 'get', 'browserless'];
@@ -61,16 +62,11 @@ export async function runClient(
     ],
     timeout: inherit ? undefined : 15_000,
   };
-  let result = processDeps.spawn(cmd, args, options);
-  const errorCode = errorCodeOf(result.error);
-  // Bare executable lookup may miss .cmd entirely (ENOENT); Windows can also
-  // reject an attempted direct batch-file launch with EINVAL.
-  if (
-    processDeps.platform === 'win32' &&
-    (errorCode === 'ENOENT' || errorCode === 'EINVAL')
-  ) {
-    const shim = await windowsShim(cmd, env);
-    if (!shim) return 'not-found';
+  const executable =
+    processDeps.platform === 'win32' ? await windowsClientPath(cmd, env) : cmd;
+  if (!executable) return 'not-found';
+  let result: SpawnResult;
+  if (executable.endsWith('.cmd')) {
     const url = args.at(-1) ?? '';
     const sameArgs = (expected: string[]) =>
       expected.length === args.length &&
@@ -87,9 +83,8 @@ export async function runClient(
     }
     // Use an already-resolved PATH entry, not cmd.exe's current-directory
     // search. Expand the quoted path once, with delayed expansion disabled.
-    const shell = envValue(env, 'COMSPEC') ?? 'C:\\Windows\\System32\\cmd.exe';
     result = processDeps.spawn(
-      shell,
+      windowsSystemExe('cmd.exe'),
       [
         '/d',
         '/v:off',
@@ -99,12 +94,13 @@ export async function runClient(
       ],
       {
         ...options,
-        env: { ...env, BROWSERLESS_AGENT_SETUP_SHIM: shim },
+        env: { ...env, BROWSERLESS_AGENT_SETUP_SHIM: executable },
         windowsVerbatimArguments: true,
       },
     );
-  } else if (errorCode === 'ENOENT') {
-    return 'not-found';
+  } else {
+    result = processDeps.spawn(executable, args, options);
+    if (errorCodeOf(result.error) === 'ENOENT') return 'not-found';
   }
   if (result.error || result.status === null)
     throw new Error('Could not run the agent CLI.');
@@ -121,19 +117,29 @@ function envValue(env: NodeJS.ProcessEnv, name: string): string | undefined {
   return Object.entries(env).find(([key]) => key.toUpperCase() === name)?.[1];
 }
 
-async function windowsShim(
+async function windowsClientPath(
   cmd: McpCommand,
   env: NodeJS.ProcessEnv,
 ): Promise<string | undefined> {
+  let shim: string | undefined;
   for (const dir of (envValue(env, 'PATH') ?? '').split(';')) {
     const unquoted = dir.replace(/^"(.*)"$/, '$1');
-    if (!path.isAbsolute(unquoted)) continue;
-    const file = path.join(unquoted, `${cmd}.cmd`);
-    try {
-      if ((await fs.stat(file)).isFile()) return file;
-    } catch (err) {
-      if (!['ENOENT', 'ENOTDIR'].includes(errorCodeOf(err) ?? '')) throw err;
+    if (
+      !path.isAbsolute(unquoted) ||
+      (path.sep === '\\' && path.parse(unquoted).root.length === 1)
+    )
+      continue;
+    for (const ext of ['com', 'exe', 'cmd']) {
+      if (ext === 'cmd' && shim) continue;
+      const file = path.join(unquoted, `${cmd}.${ext}`);
+      try {
+        if (!(await fs.stat(file)).isFile()) continue;
+        if (ext !== 'cmd') return file;
+        shim = file;
+      } catch (err) {
+        if (!['ENOENT', 'ENOTDIR'].includes(errorCodeOf(err) ?? '')) throw err;
+      }
     }
   }
-  return undefined;
+  return shim;
 }
