@@ -4,4 +4,4 @@
  * resolves the same way under `npm run build`, when run from the
  * published npm tarball, and from spec files compiled into `build/`.
  */
-export const version = '0.7.0'; // x-release-please-version
+export const version = '0.8.0'; // x-release-please-version

@@ -1,6 +1,6 @@
 {
   "name": "@browserless.io/cli",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Browserless CLI — manage authentication profiles, sessions, and other Browserless features from your terminal.",
   "license": "MIT",
   "type": "module",
