@@ -1,4 +1,5 @@
 import { ApiError } from '../errors.js';
+import { canonicalCloudServer } from '../regions.js';
 import { terminalSafe } from '../utils/terminal.js';
 
 export interface ClientOptions {
@@ -91,7 +92,7 @@ export const apiFetch = async <T>(
   options: RequestOptions,
 ): Promise<T> => {
   const url = buildUrl(
-    client.server,
+    canonicalCloudServer(client.server) ?? client.server,
     options.path,
     client.token,
     options.query,

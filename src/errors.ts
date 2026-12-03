@@ -32,6 +32,8 @@ export type UsageCode =
   | 'invalid-server-url'
   | 'unsupported-server-scheme'
   | 'unknown-region'
+  | 'unknown-agent'
+  | 'missing-agent'
   | 'missing-required-flag';
 
 export class UsageError extends UserFacingError {
@@ -63,6 +65,14 @@ export type PreconditionCode =
   | 'keychain-delete-failed'
   | 'invalid-config-file'
   | 'invalid-custom-browsers-file'
+  | 'browser-login-unsupported-server'
+  | 'sign-in-denied'
+  | 'sign-in-timeout'
+  | 'untrusted-mcp-url'
+  | 'untrusted-api-url'
+  | 'client-not-installed'
+  | 'client-config-unparseable'
+  | 'client-config-failed'
   | 'profile-busy';
 
 /** A precondition failed (no token configured, terms not accepted, ...). Exits 3. */
@@ -112,6 +122,9 @@ export type ApiErrorCode =
   | 'capture-settings-rejected'
   | 'websocket-failed'
   | 'websocket-not-open'
+  | 'sign-in-unavailable'
+  | 'sign-in-key-fetch-failed'
+  | 'skill-download-failed'
   | 'agent-session-error';
 
 /** The Browserless server returned a non-2xx response. Exits 5. */
@@ -176,6 +189,9 @@ const NETWORK_CODES: ReadonlySet<ApiErrorCode> = new Set([
   'response-read-failed',
   'websocket-failed',
   'websocket-not-open',
+  'sign-in-unavailable',
+  'sign-in-key-fetch-failed',
+  'skill-download-failed',
 ]);
 
 export const errorTelemetryOf = (err: unknown): ErrorTelemetry => {

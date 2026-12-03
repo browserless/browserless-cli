@@ -76,7 +76,13 @@ Requires Node.js ≥ 24.
 ### Step 2: Log in
 
 ```bash
-# Recommended: pipe the token via stdin (or paste it at the prompt)
+# Open your browser and sign in to Browserless cloud
+browserless auth login
+
+# Print the sign-in link instead of opening a browser on this machine
+browserless auth login --no-browser
+
+# Or pipe an API token, including for a self-hosted server
 echo $TOKEN | browserless auth login
 
 # Also works, but a token passed as an argument is visible to other local
@@ -92,6 +98,13 @@ mode-0600 file at `~/.browserless/config.json` when not.
 browserless auth status    # who am I, where is my token stored?
 browserless auth logout    # wipe credentials (keychain + file)
 ```
+
+To set up a coding agent, run `browserless init --agent claude-code`. Replace
+`claude-code` with `codex`, `cursor`, or `opencode`, or run `browserless init`
+in a terminal to choose. This adds a user-level Browserless MCP server without
+writing your API key to the agent's configuration, then installs the Browserless
+skill. Your agent signs in to the MCP server separately. Re-running refreshes the
+skill and leaves an existing MCP server named `browserless` alone.
 
 ### Step 3: Capture a profile
 

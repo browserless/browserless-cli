@@ -69,7 +69,10 @@ describe('auth/keychain', () => {
           return deletePassword();
         }
       };
-      __setKeyringForTests({ Entry: FakeEntry as never });
+      __setKeyringForTests({
+        Entry: FakeEntry as never,
+        findCredentials: () => [],
+      });
     });
 
     it('keychainAvailable() returns true', async () => {

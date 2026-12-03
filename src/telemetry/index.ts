@@ -12,12 +12,11 @@ import { version } from '../version.js';
 import { commandPath, usedFlagNames } from './command-meta.js';
 import { getRecordedToken } from './token-cache.js';
 import { getOrCreateDeviceId } from './device-id.js';
+import { CliEvent, postCliEvents } from './api.js';
 import {
   apiBaseUrl,
-  CliEvent,
-  isTrustedApiBase,
-  postCliEvents,
-} from './api.js';
+  isTrustedBrowserlessBase as isTrustedApiBase,
+} from '../utils/browserless-hosts.js';
 
 const EVENT_NAME = 'CLI Command Run';
 

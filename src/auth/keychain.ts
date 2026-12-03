@@ -15,6 +15,7 @@
  * is the server URL so one host can hold credentials for multiple
  * Browserless deployments side by side.
  */
+import { canonicalCloudServer } from '../regions.js';
 import { errMessage } from '../utils/errors.js';
 
 const SERVICE_NAME = '@browserless.io/cli';
@@ -32,7 +33,41 @@ interface EntryLike {
 
 interface KeyringLike {
   Entry: new (service: string, account: string) => EntryLike;
+  findCredentials(service: string): { account: string; password: string }[];
 }
+
+const legacyCloudAccounts = (keyring: KeyringLike, canonical: string) => {
+  // Windows uses account.service targets, but CredEnumerateW only accepts
+  // prefix filters. Do not enumerate unrelated Credential Manager entries.
+  if (process.platform !== 'win32') {
+    try {
+      return {
+        accounts: keyring
+          .findCredentials(SERVICE_NAME)
+          .map(({ account }) => account)
+          .filter(
+            (account) =>
+              account !== canonical &&
+              canonicalCloudServer(account) === canonical,
+          ),
+        limited: false,
+      };
+    } catch (err) {
+      // On Linux Entry can fall back to the kernel keyring; the enumerator cannot.
+      if (
+        process.platform !== 'linux' ||
+        !/zbus error: (?:Failed to connect to address .*: (?:No such file or directory|Connection refused)|.*\b(?:ServiceUnknown|NameHasNoOwner)\b)/.test(
+          errMessage(err),
+        )
+      )
+        throw err;
+    }
+  }
+  return {
+    accounts: [`${canonical}/`, `${canonical}:443`, `${canonical}:443/`],
+    limited: true,
+  };
+};
 
 export type KeychainWriteResult =
   | { ok: true }
@@ -40,7 +75,7 @@ export type KeychainWriteResult =
   | { ok: false; reason: 'op-failed'; error: string };
 
 export type KeychainDeleteResult =
-  | { ok: true; existed: boolean }
+  | { ok: true; existed: boolean; warning?: string }
   | { ok: false; reason: 'unavailable' }
   | { ok: false; reason: 'op-failed'; error: string };
 
@@ -72,8 +107,7 @@ const loadKeyring = async (): Promise<KeyringLike | null> => {
   }
   try {
     const mod = (await import('@napi-rs/keyring')) as unknown as
-      | KeyringLike
-      | { default: KeyringLike };
+      KeyringLike | { default: KeyringLike };
     cached = 'default' in mod ? mod.default : (mod as KeyringLike);
   } catch {
     cached = null;
@@ -107,8 +141,33 @@ export const readFromKeychain = async (
   const k = await loadKeyring();
   if (!k) return { ok: false, reason: 'unavailable' };
   try {
-    const entry = new k.Entry(SERVICE_NAME, account);
-    return { ok: true, value: entry.getPassword() };
+    const canonical = canonicalCloudServer(account);
+    const entry = new k.Entry(SERVICE_NAME, canonical ?? account);
+    const password = entry.getPassword();
+    if (password !== null || !canonical) return { ok: true, value: password };
+    if (account !== canonical) {
+      const exact = new k.Entry(SERVICE_NAME, account).getPassword();
+      if (exact !== null) return { ok: true, value: exact };
+    }
+    const { accounts, limited } = legacyCloudAccounts(k, canonical);
+    const passwords = new Set(
+      accounts
+        .filter((key) => key !== account)
+        .map((key) => new k.Entry(SERVICE_NAME, key).getPassword())
+        .filter((value) => value !== null),
+    );
+    if (passwords.size > 1)
+      return {
+        ok: false,
+        reason: 'op-failed',
+        error:
+          'Multiple legacy credentials match this region. Use the original --server URL or sign in again.',
+      };
+    if (limited && passwords.size === 0)
+      console.warn(
+        '! Sign-ins saved by older versions under a different URL spelling cannot be found automatically. Use --server <exact URL> or sign in again.',
+      );
+    return { ok: true, value: [...passwords][0] ?? null };
   } catch (err) {
     return { ok: false, reason: 'op-failed', error: errMessage(err) };
   }
@@ -121,7 +180,10 @@ export const writeToKeychain = async (
   const k = await loadKeyring();
   if (!k) return { ok: false, reason: 'unavailable' };
   try {
-    const entry = new k.Entry(SERVICE_NAME, account);
+    const entry = new k.Entry(
+      SERVICE_NAME,
+      canonicalCloudServer(account) ?? account,
+    );
     entry.setPassword(secret);
     return { ok: true };
   } catch (err) {
@@ -135,9 +197,22 @@ export const deleteFromKeychain = async (
   const k = await loadKeyring();
   if (!k) return { ok: false, reason: 'unavailable' };
   try {
-    const entry = new k.Entry(SERVICE_NAME, account);
-    const existed = entry.deletePassword();
-    return { ok: true, existed };
+    const canonical = canonicalCloudServer(account);
+    const { accounts, limited } = canonical
+      ? legacyCloudAccounts(k, canonical)
+      : { accounts: [], limited: false };
+    let existed = false;
+    for (const key of new Set([...accounts, account, canonical ?? account])) {
+      existed = new k.Entry(SERVICE_NAME, key).deletePassword() || existed;
+    }
+    return limited
+      ? {
+          ok: true,
+          existed,
+          warning:
+            'Could not search for other legacy aliases. To clear a token saved under another URL spelling, rerun auth logout with that exact --server URL.',
+        }
+      : { ok: true, existed };
   } catch (err) {
     return { ok: false, reason: 'op-failed', error: errMessage(err) };
   }

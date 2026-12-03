@@ -6,6 +6,7 @@ import { DetectedProfile } from '../browsers/discover.js';
 import { CDP_PIPE_CLOSED, type CdpPipe } from './cdp-pipe.js';
 import { CaptureError } from '../errors.js';
 import { expectRejects } from '../test-helpers/assertions.js';
+import { windowsSystemExe } from '../utils/windows-system-exe.js';
 import {
   fetchCdpMetadata,
   killBrowser,
@@ -15,7 +16,6 @@ import {
   waitForCdpPipe,
   pickFreePort,
   waitForDebuggerEndpoint,
-  windowsSystemExe,
 } from './launch.js';
 
 describe('capture/launch', () => {

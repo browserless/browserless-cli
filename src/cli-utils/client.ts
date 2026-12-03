@@ -2,7 +2,7 @@ import type { Command } from 'commander';
 import { resolveServer, resolveToken } from '../auth/store.js';
 import { ClientOptions } from '../api/client.js';
 import { UsageError } from '../errors.js';
-import { KNOWN_REGIONS } from '../regions.js';
+import { canonicalCloudServer, KNOWN_REGIONS } from '../regions.js';
 
 /**
  * Build an authenticated client from CLI flags + persisted config. Used by
@@ -23,7 +23,7 @@ export const buildClient = async (opts: {
     flag: opts.token,
     server,
   });
-  return { server, token, source };
+  return { server: canonicalCloudServer(server) ?? server, token, source };
 };
 
 export const collectRepeated = (

@@ -1,33 +1,8 @@
 import { version } from '../version.js';
-import { isLoopbackHostname } from '../utils/loopback.js';
-
-/**
- * Default account-API host the CLI posts analytics to. This is the
- * Browserless account API (api.browserless.io), NOT the per-region browser
- * server the rest of the CLI talks to — telemetry is routed here so the
- * server resolves the token to an account and strips it before anything
- * reaches analytics. Override with `BROWSERLESS_API_URL` for dev / staging.
- */
-const DEFAULT_API_URL = 'https://api.browserless.io';
-
-export const apiBaseUrl = (): string => {
-  const raw = process.env.BROWSERLESS_API_URL?.trim() || DEFAULT_API_URL;
-  return raw.endsWith('/') ? raw.slice(0, -1) : raw;
-};
-
-export const isTrustedApiBase = (base: string): boolean => {
-  try {
-    const { protocol, hostname } = new URL(base);
-    if (protocol !== 'http:' && protocol !== 'https:') return false;
-    return (
-      isLoopbackHostname(hostname) ||
-      (protocol === 'https:' &&
-        (hostname === 'browserless.io' || hostname.endsWith('.browserless.io')))
-    );
-  } catch {
-    return false;
-  }
-};
+import {
+  apiBaseUrl,
+  isTrustedBrowserlessBase,
+} from '../utils/browserless-hosts.js';
 
 export interface CliEvent {
   event_type: string;
@@ -58,7 +33,7 @@ export const postCliEvents = async (
 ): Promise<boolean> => {
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const base = opts.baseUrl ?? apiBaseUrl();
-  if (!isTrustedApiBase(base)) return false;
+  if (!isTrustedBrowserlessBase(base)) return false;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {

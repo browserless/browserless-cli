@@ -78,6 +78,8 @@ src/
 │   │                               #   on a transient unlock error)
 │   └── disclaimer.ts               # Liability prompt with 7-day TTL + interactive seam
 │
+├── agent-setup/                    # User-level MCP config and release skill installation
+│
 ├── config/                         # Local state — ~/.browserless/config.json
 │   ├── paths.ts                    # Honors BROWSERLESS_CONFIG_DIR override
 │   ├── schema.ts                   # User-managed vs CLI-managed key validation,
@@ -181,6 +183,8 @@ The server stays the authority — if the CLI's values drift below the server's,
 | `/chromium/cli`     | WS     | `agent`                                                                        | Upgrade 401/403 → auth error; non-2xx → `ApiError`; see the agent wire contract below    |
 
 Error bodies are JSON: `{ message: string }`. `apiFetch` parses this in `messageFromBody`; non-JSON bodies are truncated to 200 chars and surfaced verbatim. (The `agent` WS route is the one exception — it's a streaming protocol, not request/response; its contract is documented separately below.)
+
+Browser sign-in uses the hosted MCP server (`/.well-known/oauth-authorization-server`, `/oauth/register`, `/oauth/authorize`, `/oauth/token`) and the account API (`POST /graphql`, `{ account { apiKey } }`). `init` looks up the latest Browserless MCP release on GitHub and downloads its two skill files from `raw.githubusercontent.com`. These requests have bounded responses and never follow redirects automatically.
 
 ## Wire Contract with the Hosted Agent
 
@@ -324,6 +328,8 @@ Two kinds of keys live here. Mixing the two is intentional but means `config set
 
 ### Token Resolution Order
 
+For development sign-in, `BROWSERLESS_MCP_URL` overrides `https://mcp.browserless.io`. Like `BROWSERLESS_API_URL`, it is restricted to HTTPS Browserless hosts or HTTP(S) loopback addresses. Browser sign-in uses `BROWSERLESS_API_URL` to fetch the account key.
+
 `resolveToken()` in `src/auth/store.ts`:
 
 ```text
@@ -376,11 +382,11 @@ Noun-first command tree. Reserved top-level nouns for future work: `session`, `b
 
 ### `auth` namespace
 
-| Command              | Description                                                                                                                                       |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `auth login [token]` | Validate via `GET /profiles?limit=1`, persist via keychain (or 0600 fallback). Reads from stdin if token omitted (keeps it out of shell history). |
-| `auth logout`        | Clear keychain entry + config — both, atomically. Op-failed surfaces.                                                                             |
-| `auth status`        | Show which token slot is in use and where it's stored                                                                                             |
+| Command                             | Description                                                                                                                                                                                                                                      |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `auth login [token] [--no-browser]` | Sign in via the browser when no token is given in a terminal, or print the link with `--no-browser`. Token arguments and non-interactive stdin are still supported. Validate via `GET /profiles?limit=1`; persist via keychain or 0600 fallback. |
+| `auth logout`                       | Clear keychain entry + config — both, atomically. Op-failed surfaces.                                                                                                                                                                            |
+| `auth status`                       | Show which token slot is in use and where it's stored                                                                                                                                                                                            |
 
 ### `config` namespace
 
@@ -412,6 +418,8 @@ readline history), so one-time codes never land on disk. Pass `--no-history` to
 disable the file entirely.
 
 ### Shared flags
+
+`init [--agent <client>] [--no-browser]` checks CLI sign-in, configures a URL-only Browserless MCP entry for Claude Code, Codex, Cursor, or opencode, and installs the Browserless skill from the latest MCP release. It leaves existing `browserless` entries unchanged. Never use `writeSecureFile` for a coding client's own configuration: the client's file and directory permissions must be preserved.
 
 Every verb that hits the cloud API uses `addClientFlags()`:
 

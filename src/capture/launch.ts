@@ -1,10 +1,10 @@
 import net from 'node:net';
-import path from 'node:path';
 import { ChildProcess, spawn, spawnSync } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
 import { DetectedProfile } from '../browsers/discover.js';
 import { resolveLinuxPasswordStore } from '../browsers/password-store.js';
 import { CaptureError } from '../errors.js';
+import { windowsSystemExe } from '../utils/windows-system-exe.js';
 import { CDP_PIPE_CLOSED, CdpPipe, connectCdpPipe } from './cdp-pipe.js';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -411,16 +411,6 @@ const waitExitOrTimeout = (child: ChildProcess, ms: number): Promise<void> =>
       resolve();
     });
   });
-
-/**
- * Absolute path of a Windows system tool. A bare name goes through the process
- * search, which checks the current directory before PATH — a `taskkill.exe`
- * planted in the folder the CLI runs from would run instead.
- */
-export const windowsSystemExe = (
-  exe: string,
-  env: NodeJS.ProcessEnv = process.env,
-): string => path.win32.join(env.SystemRoot || 'C:\\Windows', 'System32', exe);
 
 /** Kills in flight, so a second `killBrowser` on the same child waits for it. */
 const kills = new WeakMap<ChildProcess, Promise<void>>();

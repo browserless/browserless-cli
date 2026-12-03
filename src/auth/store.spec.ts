@@ -1,4 +1,5 @@
 import { expect } from 'chai';
+import sinon from 'sinon';
 import { setupTempHome, TempHome } from '../test-helpers/temp-home.js';
 import {
   installFakeKeychain,
@@ -172,6 +173,122 @@ describe('auth/store', () => {
   });
 
   describe('resolveToken priority', () => {
+    it('warns once only when bounded legacy lookup misses', async () => {
+      const server = 'https://production-sfo.browserless.io';
+      const platform = sinon.stub(process, 'platform').value('win32');
+      const warn = sinon.stub(console, 'warn');
+      try {
+        installFakeKeychain({ [` ${server} `]: 'unlisted' });
+        await expectRejects(() => resolveToken({ server }), PreconditionError);
+        expect(warn.args).to.have.lengthOf(1);
+        expect(warn.firstCall.args[0]).to.match(
+          /older.*URL spelling.*--server <exact URL>.*sign in again/i,
+        );
+        warn.resetHistory();
+
+        installFakeKeychain({ [`${server}/`]: 'known' });
+        expect((await resolveToken({ server })).token).to.equal('known');
+        expect(warn.called).to.be.false;
+
+        platform.value('darwin');
+        installFakeKeychain();
+        await expectRejects(() => resolveToken({ server }), PreconditionError);
+        expect(warn.called).to.be.false;
+      } finally {
+        warn.restore();
+        platform.restore();
+      }
+    });
+
+    it('prefers the explicitly selected cloud alias before other legacy credentials', async () => {
+      const server = 'https://production-sfo.browserless.io';
+      installFakeKeychain({
+        [`${server}:443`]: 'personal',
+        [`${server}/`]: 'work',
+      });
+      const requested = await resolveServer(`${server}/`);
+      expect((await resolveToken({ server: requested })).token).to.equal(
+        'work',
+      );
+      const err = await expectRejects(
+        () => resolveToken({ server }),
+        PreconditionError,
+      );
+      expect(err.message).to.match(/multiple legacy credentials/i);
+    });
+
+    it('keeps Linux direct lookup, file fallback and logout when Secret Service is absent', async () => {
+      const platform = sinon.stub(process, 'platform').value('linux');
+      try {
+        const server = 'https://production-sfo.browserless.io';
+        const alias = `${server}/`;
+        const kc = installFakeKeychain({ [alias]: 'legacy' });
+        kc.findCredentials.throws(
+          new Error(
+            'zbus error: Failed to connect to address `unix:path=/run/user/1000/bus`: No such file or directory (os error 2)',
+          ),
+        );
+        expect((await resolveToken({ server })).token).to.equal('legacy');
+        await persistToken({ server, token: 'canonical' });
+        await clearToken(server);
+        expect(kc.getPassword('@browserless.io/cli', alias)).to.equal(null);
+        expect(kc.getPassword('@browserless.io/cli', server)).to.equal(null);
+        installNoKeychain();
+        await persistToken({ server, token: 'fallback' });
+        installFakeKeychain().findCredentials.throws(
+          new Error(
+            'zbus error: org.freedesktop.DBus.Error.ServiceUnknown: org.freedesktop.secrets',
+          ),
+        );
+        expect((await resolveToken({ server })).source).to.equal('file');
+      } finally {
+        platform.restore();
+      }
+    });
+
+    it('reads and clears legacy Windows targets without suffix enumeration', async () => {
+      const platform = sinon.stub(process, 'platform').value('win32');
+      try {
+        const server = 'https://production-sfo.browserless.io';
+        const alias = ` ${server}:443/ `;
+        const kc = installFakeKeychain({
+          [`${server}/`]: 'slash',
+          [alias]: 'exact',
+        });
+        kc.findCredentials.throws(new Error('invalid enumeration filter'));
+        const requested = await resolveServer(alias);
+        expect((await resolveToken({ server: requested })).token).to.equal(
+          'exact',
+        );
+        expect((await resolveToken({ server })).token).to.equal('slash');
+        const warning = await clearToken(requested);
+        expect(warning).to.match(/other legacy aliases/i);
+        for (const key of [alias, `${server}/`]) {
+          expect(kc.getPassword('@browserless.io/cli', key)).to.equal(null);
+        }
+      } finally {
+        platform.restore();
+      }
+    });
+
+    it('uses a legacy cloud alias only when the canonical credential is absent', async () => {
+      const server = 'https://production-sfo.browserless.io';
+      const alias = `${server}/`;
+      const kc = installFakeKeychain({ [alias]: 'legacy-tok' });
+      expect(await resolveToken({ server })).to.deep.equal({
+        source: 'keychain',
+        token: 'legacy-tok',
+      });
+      await persistToken({ server: alias, token: 'canonical-tok' });
+      expect(kc.getPassword('@browserless.io/cli', alias)).to.equal(
+        'legacy-tok',
+      );
+      expect(await resolveToken({ server: alias })).to.deep.equal({
+        source: 'keychain',
+        token: 'canonical-tok',
+      });
+    });
+
     it('flag wins over everything', async () => {
       process.env.BROWSERLESS_TOKEN = 'env-tok';
       installFakeKeychain({ 'https://x.example.com': 'kc-tok' });
@@ -291,6 +408,29 @@ describe('auth/store', () => {
   });
 
   describe('clearToken', () => {
+    it('clears only the selected cloud region root and its aliases', async () => {
+      const server = 'https://production-sfo.browserless.io';
+      const alias = `${server}/`;
+      const spacedAlias = 'HTTPS://PRODUCTION-SFO.BROWSERLESS.IO ';
+      const path = `${server}/custom`;
+      const other = 'https://production-lon.browserless.io/';
+      const kc = installFakeKeychain({
+        [server]: 'canonical-tok',
+        [alias]: 'legacy-tok',
+        [spacedAlias]: 'spaced-tok',
+        [path]: 'path-tok',
+        [other]: 'other-tok',
+      });
+      await clearToken(spacedAlias);
+      for (const account of [server, alias, spacedAlias]) {
+        expect(kc.getPassword('@browserless.io/cli', account)).to.equal(null);
+      }
+      expect((await resolveToken({ server: path })).token).to.equal('path-tok');
+      expect((await resolveToken({ server: other })).token).to.equal(
+        'other-tok',
+      );
+    });
+
     it('removes from both keychain and config', async () => {
       const kc = installFakeKeychain({ 'https://x.example.com': 'kc-tok' });
       await writeConfig({ api_key: 'file-tok', token_storage: 'keychain' });

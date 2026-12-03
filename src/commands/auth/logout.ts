@@ -8,9 +8,13 @@ interface Options {
 }
 
 const action = async (opts: Options): Promise<void> => {
-  const server = await resolveServer({ server: opts.server, region: opts.region });
-  await clearToken(server);
+  const server = await resolveServer({
+    server: opts.server,
+    region: opts.region,
+  });
+  const warning = await clearToken(server);
   console.log(`✓ Cleared stored credentials for ${server}`);
+  if (warning) console.warn(`! ${warning}`);
 };
 
 export const registerAuthLogout = (parent: Command): void => {

@@ -174,7 +174,9 @@ export const persistToken = async (params: {
  * actual delete failure must surface so the user knows their token
  * survived.
  */
-export const clearToken = async (server: string): Promise<void> => {
+export const clearToken = async (
+  server: string,
+): Promise<string | undefined> => {
   const result = await deleteFromKeychain(server);
   if (!result.ok && result.reason === 'op-failed') {
     throw new PreconditionError(
@@ -187,6 +189,7 @@ export const clearToken = async (server: string): Promise<void> => {
     delete c.api_key;
     delete c.token_storage;
   });
+  return result.ok ? result.warning : undefined;
 };
 
 export const getTokenStorageMode = async (): Promise<TokenStorageMode> => {
