@@ -494,8 +494,10 @@ in, moving a logged-in browser to the cloud, handing a task to the hosted
 agent, and connecting a coding agent to Browserless.
 
 **Sign in once.** `browserless auth login` signs you in through your browser
-and stores the token in your OS keychain. Every other command reuses it, so
-you don't paste API tokens into scripts or shell history.
+and stores the token in your OS keychain, or in a mode-0600 file at
+`~/.browserless/config.json` when no keychain is available. Every other
+command reuses it, so you don't paste API tokens into scripts or shell
+history.
 
 **Reuse a logged-in browser in the cloud.** Cookies live in OS-encrypted
 SQLite. localStorage and IndexedDB are spread across LevelDB on disk.
