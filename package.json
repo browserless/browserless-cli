@@ -77,7 +77,8 @@
     "mocha": {
       "diff": "^9.0.0",
       "serialize-javascript": "^7.0.5",
-      "glob": "^13.0.0"
+      "glob": "^14.0.6",
+      "minimatch": "^11.0.8"
     }
   },
   "lint-staged": {
