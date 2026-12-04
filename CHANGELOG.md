@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/browserless/browserless-cli/compare/v0.8.0...v0.9.0) (2026-12-04)
+
+
+### Features
+
+* add browser sign-in and coding-agent setup ([#13](https://github.com/browserless/browserless-cli/issues/13)) ([2d62731](https://github.com/browserless/browserless-cli/commit/2d6273167d702c707a0c3e9de6d4d6799d3ff8a0))
+
 ## [0.8.0](https://github.com/browserless/browserless-cli/compare/v0.7.0...v0.8.0) (2026-12-02)
 
 
