@@ -11,14 +11,14 @@
     </center>
   </a>
 
-  <h3>Capture authenticated browser profiles for Browserless — straight from your terminal.</h3>
+  <h3>Sign in to Browserless, capture and manage browser profiles, run the hosted agent, and set up coding agents from your terminal.</h3>
 
   <p>
     <a href="https://www.npmjs.com/package/@browserless.io/cli">
       <img src="https://img.shields.io/badge/📦_Install_via_npm-CB3837?style=for-the-badge" alt="Install via npm" />
     </a>
     &nbsp;&nbsp;
-    <a href="https://docs.browserless.io/baas/features/authenticated-profiles">
+    <a href="https://docs.browserless.io/cli">
       <img src="https://img.shields.io/badge/📘_Dev_Docs-5C6AC4?style=for-the-badge" alt="Developer Docs" />
     </a>
     &nbsp;&nbsp;
@@ -44,6 +44,22 @@
 </div>
 
 <br>
+
+The Browserless CLI (`browserless`) works with your Browserless account from
+the terminal:
+
+- **`auth`** signs in through your browser or stores an API token, kept in
+  your OS keychain when available.
+- **`profile`** captures cookies, localStorage and IndexedDB from a local
+  Chrome, Brave, Edge or Chromium profile, uploads it as a cloud profile, and
+  lists, renames, refreshes or deletes your cloud profiles.
+- **`agent`** opens a chat with the Browserless hosted agent, which drives a
+  cloud browser for you.
+- **`init`** sets up Claude Code, Codex, Cursor or opencode with the
+  Browserless MCP server and skill.
+- **`config`** reads and sets CLI settings such as the server or region.
+
+Full documentation is at [docs.browserless.io/cli](https://docs.browserless.io/cli).
 
 ## 📋 Table of Contents
 
@@ -473,23 +489,36 @@ DO_NOT_TRACK=1 ...                        # per-run (cross-tool standard)
 
 ## 💡 Why use the CLI?
 
-**Sharing a logged-in browser session with a cloud worker is painful.**
+The CLI covers the Browserless tasks that are awkward to do by hand: signing
+in, moving a logged-in browser to the cloud, handing a task to the hosted
+agent, and connecting a coding agent to Browserless.
 
-Cookies live in OS-encrypted SQLite. localStorage and IndexedDB are
-spread across LevelDB on disk. Manually re-logging in on every cloud
-session is busywork — and rolling your own cookie export usually ends
-in _"why am I randomly logged out of everything?"_ when Chrome Sync
-realises a copy of the profile woke up on a server farm.
+**Sign in once.** `browserless auth login` signs you in through your browser
+and stores the token in your OS keychain. Every other command reuses it, so
+you don't paste API tokens into scripts or shell history.
 
-**The CLI does this once, safely.** It launches a _temporary copy_ of
-your profile in a controlled-headless mode that suppresses Chrome Sync
-/ Safe Browsing / component-update traffic, reads cookies +
-localStorage + IndexedDB via CDP, applies your domain-exclusion list
-**locally**, and uploads only the result. Your real profile is never
-touched; sensitive domains never leave your machine.
+**Reuse a logged-in browser in the cloud.** Cookies live in OS-encrypted
+SQLite. localStorage and IndexedDB are spread across LevelDB on disk.
+Manually re-logging in on every cloud session is busywork, and rolling your
+own cookie export usually ends in _"why am I randomly logged out of
+everything?"_ when Chrome Sync realises a copy of the profile woke up on a
+server farm.
 
-Once uploaded, any Browserless cloud session can attach the profile
+`browserless profile upload` launches a _temporary copy_ of your profile in a
+controlled-headless mode that suppresses Chrome Sync / Safe Browsing /
+component-update traffic, reads cookies + localStorage + IndexedDB via CDP,
+applies your domain-exclusion list **locally**, and uploads only the result.
+Your real profile is never touched; sensitive domains never leave your
+machine. Once uploaded, any Browserless cloud session can attach the profile
 via `?profile=<name>` and start _already authenticated_.
+
+**Hand off browser tasks.** `browserless agent` sends a task to the hosted
+agent and shows each browser action as it happens. Pass `--cloud-profile` to
+run it signed in, or `--json` to use it from scripts.
+
+**Connect a coding agent.** `browserless init` adds the Browserless MCP server
+and skill to Claude Code, Codex, Cursor or opencode without writing your API
+key into the agent's configuration.
 
 ## 🤝 Contributing
 
