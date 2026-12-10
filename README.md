@@ -39,9 +39,6 @@
     <a href="https://nodejs.org">
       <img src="https://img.shields.io/node/v/@browserless.io/cli?style=flat-square" alt="Node version" />
     </a>
-    <a href="https://status.browserless.io/">
-      <img src="https://img.shields.io/badge/Status-Operational-success?style=flat-square" alt="Status" />
-    </a>
   </p>
 </div>
 
