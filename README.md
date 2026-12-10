@@ -13,7 +13,7 @@
 
   <h3>Sign in to Browserless, capture and manage browser profiles, run the hosted agent, and set up coding agents from your terminal.</h3>
 
-  <p>Part of <strong><a href="https://www.browserless.io/?utm_source=github&amp;utm_medium=referral&amp;utm_campaign=browserless-cli&amp;utm_content=top-banner">Browserless</a></strong>: browser infrastructure for AI agents and automation.</p>
+  <p>Part of <strong><a href="https://www.browserless.io/?utm_source=github&amp;utm_medium=referral&amp;utm_campaign=browserless-cli&amp;utm_content=top-banner">Browserless</a></strong>: real browsers for AI agents and automation, in our cloud or yours.</p>
 
   <p>
     <a href="https://www.npmjs.com/package/@browserless.io/cli">
