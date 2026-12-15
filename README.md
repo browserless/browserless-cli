@@ -1,7 +1,7 @@
 <!-- markdownlint-disable commands-show-output first-line-h1 no-emphasis-as-heading no-inline-html -->
 
 <div align="center">
-  <a href="https://browserless.io" align="center">
+  <a href="https://www.browserless.io/?utm_source=github&amp;utm_medium=referral&amp;utm_campaign=browserless-cli&amp;utm_content=top-banner" align="center">
     <center align="center">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/browserless/browserless/main/assets/logo-white.svg" width="600">
@@ -13,17 +13,19 @@
 
   <h3>Sign in to Browserless, capture and manage browser profiles, run the hosted agent, and set up coding agents from your terminal.</h3>
 
+  <p>Part of <strong><a href="https://www.browserless.io/?utm_source=github&amp;utm_medium=referral&amp;utm_campaign=browserless-cli&amp;utm_content=top-banner">Browserless</a></strong>: real browsers for AI agents and automation, in our cloud or yours.</p>
+
   <p>
     <a href="https://www.npmjs.com/package/@browserless.io/cli">
       <img src="https://img.shields.io/badge/📦_Install_via_npm-CB3837?style=for-the-badge" alt="Install via npm" />
     </a>
     &nbsp;&nbsp;
-    <a href="https://docs.browserless.io/cli">
+    <a href="https://docs.browserless.io/cli?utm_source=github&amp;utm_medium=referral&amp;utm_campaign=browserless-cli&amp;utm_content=cta-docs">
       <img src="https://img.shields.io/badge/📘_Dev_Docs-5C6AC4?style=for-the-badge" alt="Developer Docs" />
     </a>
     &nbsp;&nbsp;
-    <a href="https://browserless.io/">
-      <img src="https://img.shields.io/badge/🧪_Try_on_Cloud-4A90E2?style=for-the-badge" alt="Try on Cloud" />
+    <a href="https://www.browserless.io/signup/email?plan=free&amp;utm_source=github&amp;utm_medium=referral&amp;utm_campaign=browserless-cli&amp;utm_content=cta-api-key">
+      <img src="https://img.shields.io/badge/🔑_Get_a_free_API_key-4A90E2?style=for-the-badge" alt="Get a free API key" />
     </a>
   </p>
 
@@ -37,9 +39,6 @@
     <a href="https://nodejs.org">
       <img src="https://img.shields.io/node/v/@browserless.io/cli?style=flat-square" alt="Node version" />
     </a>
-    <a href="https://status.browserless.io/">
-      <img src="https://img.shields.io/badge/Status-Operational-success?style=flat-square" alt="Status" />
-    </a>
   </p>
 </div>
 
@@ -48,36 +47,15 @@
 The Browserless CLI (`browserless`) works with your Browserless account from
 the terminal:
 
-- **`auth`** signs in through your browser or stores an API token, kept in
-  your OS keychain when available.
-- **`profile`** captures cookies, localStorage and IndexedDB from a local
-  Chrome, Brave, Edge or Chromium profile, uploads it as a cloud profile, and
-  lists, renames, refreshes or deletes your cloud profiles.
-- **`agent`** opens a chat with the Browserless hosted agent, which drives a
-  cloud browser for you.
-- **`init`** sets up Claude Code, Codex, Cursor or opencode with the
-  Browserless MCP server and skill.
-- **`config`** reads and sets CLI settings such as the server or region.
+| Command   | What it does                                                                                                                                                                                    |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth`    | Signs in through your browser or stores an API token, kept in your OS keychain when available.                                                                                                  |
+| `profile` | Captures cookies, localStorage and IndexedDB from a local Chrome, Brave, Edge or Chromium profile, uploads it as a cloud profile, and lists, renames, refreshes or deletes your cloud profiles. |
+| `agent`   | Opens a chat with the Browserless hosted agent, which drives a cloud browser for you.                                                                                                           |
+| `init`    | Sets up Claude Code, Codex, Cursor or opencode with the Browserless MCP server and skill.                                                                                                       |
+| `config`  | Reads and sets CLI settings such as the server or region.                                                                                                                                       |
 
-Full documentation is at [docs.browserless.io/cli](https://docs.browserless.io/cli).
-
-## 📋 Table of Contents
-
-- [Get Started in Seconds](#-get-started-in-seconds)
-- [Capture Commands](#-capture-commands)
-- [Privacy & Domain Filtering](#-privacy--domain-filtering)
-- [Managing Artifact Size](#-managing-artifact-size)
-- [Custom Chromium Browsers](#-custom-chromium-browsers)
-- [Hosted Agent](#-hosted-agent)
-- [Shared Flags](#-shared-flags)
-- [Configuration](#-configuration)
-- [Environment Variables](#-environment-variables)
-- [Usage Analytics](#-usage-analytics)
-- [Exit Codes](#-exit-codes)
-- [Why use the CLI?](#-why-use-the-cli)
-- [Contributing](#-contributing)
-- [Security](#-security)
-- [Licensing](#-licensing)
+Full documentation is at [docs.browserless.io/cli](https://docs.browserless.io/cli?utm_source=github&utm_medium=referral&utm_campaign=browserless-cli&utm_content=cta-docs).
 
 ## 🚀 Get Started in Seconds!
 
@@ -206,6 +184,9 @@ browserless profile delete my-chrome-v2
 
 ### `--browser` and `--profile`
 
+<details>
+<summary>How the CLI matches browsers and profiles, and the supported browser list</summary>
+
 In a terminal, `profile upload` and `profile inspect` can omit either flag. The CLI lists matching local profiles and asks you to pick a number, or uses the only match and prints which one it chose. The picker needs a terminal on both stdin and stderr. In scripts and CI, supply both flags; if either is missing, the error lists the flags for the matching profiles. If refresh has no saved source, it can ask in a terminal too.
 
 The CLI saves the selectors you typed (or the picked browser key and folder for omitted flags) and separately records the exact directory it captured. Refresh uses that directory when `--profile` is omitted and fails if it is gone, even if another profile has the same display name. If you switch browsers, choose a profile from the new browser or pass `--profile` explicitly. Saved settings without an exact directory still match by display name or directory.
@@ -238,6 +219,8 @@ State` (e.g. `Personal`, `Work`) or the on-disk directory name
 (`Default`, `Profile 1`). If multiple profiles match (rare — display
 names should be unique within a browser), the CLI prints all candidates
 so you can disambiguate by passing the directory name.
+
+</details>
 
 ## 🔒 Privacy & Domain Filtering
 
@@ -278,6 +261,9 @@ normally excluded).
 
 ## 📦 Managing Artifact Size
 
+<details>
+<summary>What to do when a capture is over the 2 MB limit</summary>
+
 The Browserless server caps uploaded profiles at **2 MB** of serialized
 state (cookies + per-origin localStorage + IndexedDB). Real-world
 profiles usually fit easily, but a handful of heavyweight sites
@@ -309,7 +295,12 @@ reports how many cookies / origins it kept and dropped. If `--auto-fit`
 can't reach the cap because every remaining heavy origin is protected
 by `--keep-domain`, the CLI tells you which `--keep-domain` to relax.
 
+</details>
+
 ## 🧩 Custom Chromium Browsers
+
+<details>
+<summary>Register a Chromium-based browser the CLI doesn't know about</summary>
 
 Register any Chromium-based binary the built-in registry doesn't know
 about (Thorium, Cromite, a self-built Chromium, ...):
@@ -327,6 +318,8 @@ value. Registrations are stored in `~/.browserless/custom-browsers.json`.
 If the binary or `user-data-dir` later goes missing, `profile sources
 list` flags the entry under "Registered custom browsers with missing
 paths" so you can clean it up with `profile sources rm`.
+
+</details>
 
 ## 🤖 Hosted Agent
 
@@ -366,6 +359,9 @@ browserless agent --cloud-profile github "star browserless/browserless on GitHub
 
 ## ⚙️ Shared Flags
 
+<details>
+<summary>Flags for every cloud command and for capture commands</summary>
+
 Every command that hits the cloud API accepts:
 
 | Flag              | Effect                                                                                                                               |
@@ -388,7 +384,12 @@ Capture commands (`upload`, `refresh`, `inspect`) also accept:
 | `--terms-ttl-days <n>`  | Override the re-prompt TTL for this run (0 = every run)                                                                                       |
 | `--password-store <s>`  | Linux only — pass `basic` / `gnome-libsecret` / `kwallet5` through to the launched browser if auto-detection picks wrong                      |
 
+</details>
+
 ## 🛠 Configuration
+
+<details>
+<summary>Keys in <code>~/.browserless/config.json</code> and how to change them</summary>
 
 `~/.browserless/config.json` is created with mode 0600 on first use.
 Manage user-managed keys via the commands below; CLI-managed keys are
@@ -417,7 +418,12 @@ browserless config unset region
 `profile exclude`, CLI-managed keys can't be set directly (they have
 side-effects the CLI itself owns).
 
+</details>
+
 ## 🌍 Environment Variables
+
+<details>
+<summary>All environment variables</summary>
 
 | Variable                           | Effect                                                                                                                                                                                                       |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -431,6 +437,8 @@ side-effects the CLI itself owns).
 | `BROWSERLESS_API_URL`              | Override the analytics endpoint (default `https://api.browserless.io`); must use HTTPS on `browserless.io` or `*.browserless.io`, or HTTP(S) loopback for local development. Telemetry is skipped otherwise. |
 | `BROWSERLESS_ALLOW_INSECURE_HTTP`  | `1` to allow sending the token over `http://` to a non-loopback server (prints a warning)                                                                                                                    |
 | `BROWSERLESS_TELEMETRY_TIMEOUT_MS` | Override the 2 s analytics flush timeout (ignored unless a positive number)                                                                                                                                  |
+
+</details>
 
 ## 📊 Usage Analytics
 
@@ -478,6 +486,9 @@ DO_NOT_TRACK=1 ...                        # per-run (cross-tool standard)
 
 ## 🚦 Exit Codes
 
+<details>
+<summary>Exit codes and what they mean</summary>
+
 | Code | Meaning                                                                                                                     |
 | ---- | --------------------------------------------------------------------------------------------------------------------------- |
 | 0    | Success                                                                                                                     |
@@ -486,6 +497,8 @@ DO_NOT_TRACK=1 ...                        # per-run (cross-tool standard)
 | 3    | Precondition failed — no token, disclaimer declined, profile busy, corrupt config (`PreconditionError`)                     |
 | 4    | Local capture pipeline failed — copy (including a browser still running on Windows) / browser launch / CDP (`CaptureError`) |
 | 5    | Server returned a non-2xx response (`ApiError`)                                                                             |
+
+</details>
 
 ## 💡 Why use the CLI?
 
@@ -522,6 +535,19 @@ run it signed in, or `--json` to use it from scripts.
 and skill to Claude Code, Codex, Cursor or opencode without writing your API
 key into the agent's configuration.
 
+## 🧭 More from Browserless
+
+- [`browserless`](https://github.com/browserless/browserless): headless browsers for Puppeteer and Playwright, in Docker or our cloud.
+- [`browserless-mcp`](https://github.com/browserless/browserless-mcp): give any AI agent a real browser through the Model Context Protocol.
+- [`bap-py`](https://github.com/browserless/bap-py): Python client for the Browser Automation Protocol (BAP).
+- Plugins: [Claude Code](https://github.com/browserless/claude-plugin), [Cursor](https://github.com/browserless/cursor-mcp-plugin), [Gemini CLI](https://github.com/browserless/gemini-extension), [n8n](https://github.com/browserless/n8n-nodes-browserless-api), [Dify](https://github.com/browserless/dify-plugin).
+- Framework examples: [LangChain](https://github.com/browserless/browserless-langchain), [LlamaIndex](https://github.com/browserless/browserless-llamaindex), [Agno](https://github.com/browserless/browserless-agno), [Mastra](https://github.com/browserless/mastra-cookbook).
+- [All repositories](https://github.com/browserless)
+
+[YouTube](https://www.youtube.com/@browserless) · [Blog](https://www.browserless.io/blog?utm_source=github&utm_medium=referral&utm_campaign=browserless-cli&utm_content=footer) · [Changelog](https://www.browserless.io/changelog?utm_source=github&utm_medium=referral&utm_campaign=browserless-cli&utm_content=footer) · [Status](https://status.browserless.io/) · [X](https://x.com/browserless) · [LinkedIn](https://www.linkedin.com/company/browserless)
+
+Need help? Reach out to us at **support@browserless.io**.
+
 ## 🤝 Contributing
 
 Pull requests are welcome. [AGENTS.md](AGENTS.md) is the contributor guide —
@@ -545,12 +571,4 @@ Don't open a public issue for a security problem.
 The Browserless CLI is open source under the [MIT License](LICENSE).
 Using it with the hosted Browserless service is also covered by your
 Browserless account terms and the
-[privacy policy](https://www.browserless.io/privacy-policy).
-
-<div align="center">
-
-**Happy capturing!**
-
-Need help? Reach out to us at **support@browserless.io**
-
-</div>
+[privacy policy](https://www.browserless.io/privacy-policy?utm_source=github&utm_medium=referral&utm_campaign=browserless-cli&utm_content=footer).
