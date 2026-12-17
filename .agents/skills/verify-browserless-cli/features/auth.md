@@ -6,11 +6,11 @@
 
 ## How to get to it (user POV)
 
-`browserless auth login›, then `browserless auth status›, then `browserless auth logout›.
+`browserless auth login`, then `browserless auth status`, then `browserless auth logout`.
 
 ## Driving it with the CLI smoke
 
-`node scripts/cli-smoke.mjs› covers login with a stub token, status, and
+`node scripts/cli-smoke.mjs` covers login with a stub token, status, and
 "auth logout clears credentials".
 
 ## Gotchas

@@ -1,6 +1,6 @@
 ---
 name: verify-browserless-cli
-description: Drive the browserless CLI (the `browserless› terminal command) end to end the way a user does, against a local stub server with a throwaway HOME, and capture a transcript as proof. Use after changing any command, flag, config, auth or profile code, before calling the work done.
+description: Drive the browserless CLI (the `browserless` terminal command) end to end the way a user does, against a local stub server with a throwaway HOME, and capture a transcript as proof. Use after changing any command, flag, config, auth or profile code, before calling the work done.
 ---
 
 # Verify browserless-cli
@@ -8,7 +8,7 @@ description: Drive the browserless CLI (the `browserless› terminal command) en
 The surface is a short-lived CLI. There's no server to keep alive: build once,
 then run each command in a hermetic temp HOME. Real-browser capture, launch,
 keychain and discovery smokes need a display and OS keychain. They run in CI
-(`.github/workflows/ci.yml›) and are out of scope here unless the host has them.
+(`.github/workflows/ci.yml`) and are out of scope here unless the host has them.
 
 ## Launch
 
@@ -20,8 +20,8 @@ ln -sf "$PWD/build/cli.js" /tmp/verify-cli/bin/browserless
 export PATH=/tmp/verify-cli/bin:$PATH BROWSERLESS_TELEMETRY_DISABLED=1
 ```
 
-This puts the fresh build on `PATH› without `npm link›, so the global install
-stays untouched. Always set `BROWSERLESS_TELEMETRY_DISABLED=1› so runs never
+This puts the fresh build on `PATH` without `npm link`, so the global install
+stays untouched. Always set `BROWSERLESS_TELEMETRY_DISABLED=1` so runs never
 count as real usage.
 
 ## Doctor
@@ -31,7 +31,7 @@ command -v browserless && browserless --version   # must print package.json "ver
 ```
 
 A different version or path means you're driving a stale or global install.
-Rebuild and re-check `PATH›.
+Rebuild and re-check `PATH`.
 
 ## Drive
 
@@ -42,18 +42,18 @@ temp HOME, a seeded fake Chrome profile and the keychain disabled:
 node scripts/cli-smoke.mjs 2>&1 | tee /tmp/verify-cli/evidence/cli-smoke.log
 ```
 
-Ready means it ends with `N passed, 0 failed› and exits 0. To drive one command
-by hand, copy the env block from the top of `scripts/cli-smoke.mjs› (HOME,
-`BROWSERLESS_ACCEPT_TERMS=1›, `BROWSERLESS_DISABLE_KEYCHAIN=1›, stub URL) so you
-never touch the real `~/.config› or keychain. Per-feature recipes are in
-[`features/›](features/README.md).
+Ready means it ends with `N passed, 0 failed` and exits 0. To drive one command
+by hand, copy the env block from the top of `scripts/cli-smoke.mjs` (HOME,
+`BROWSERLESS_ACCEPT_TERMS=1`, `BROWSERLESS_DISABLE_KEYCHAIN=1`, stub URL) so you
+never touch the real `~/.config` or keychain. Per-feature recipes are in
+[`features/`](features/README.md).
 
 ## Evidence
 
-Save transcripts under `/tmp/verify-cli/evidence/› (create it first). A proof
+Save transcripts under `/tmp/verify-cli/evidence/` (create it first). A proof
 shows the command you ran, its exit code, and the resulting state: config file
 contents, profile list output, or the stub request it made. Check exit codes
-against `src/errors.ts› (2 = usage, 5 = not found). Exit 0 alone isn't proof.
+against `src/errors.ts` (2 = usage, 5 = not found). Exit 0 alone isn't proof.
 
 ## Cleanup
 
