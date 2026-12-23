@@ -225,7 +225,7 @@ describe('auth/store', () => {
         const kc = installFakeKeychain({ [alias]: 'legacy' });
         kc.findCredentials.throws(
           new Error(
-            'zbus error: Failed to connect to address `unix:path=/run/user/1000/bus`: No such file or directory (os error 2)',
+            'zbus error: failed to connect to `unix:path=/run/user/1000/bus`: No such file or directory (os error 2)',
           ),
         );
         expect((await resolveToken({ server })).token).to.equal('legacy');

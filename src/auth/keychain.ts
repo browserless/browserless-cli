@@ -56,7 +56,7 @@ const legacyCloudAccounts = (keyring: KeyringLike, canonical: string) => {
       // On Linux Entry can fall back to the kernel keyring; the enumerator cannot.
       if (
         process.platform !== 'linux' ||
-        !/zbus error: (?:Failed to connect to address .*: (?:No such file or directory|Connection refused)|.*\b(?:ServiceUnknown|NameHasNoOwner)\b)/.test(
+        !/zbus error: (?:failed to connect to .*: (?:No such file or directory|Connection refused)|.*\b(?:ServiceUnknown|NameHasNoOwner)\b)/.test(
           errMessage(err),
         )
       )

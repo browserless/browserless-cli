@@ -10,7 +10,7 @@ assert.ok(['linux', 'win32'].includes(process.platform));
 if (process.platform === 'linux') {
   assert.throws(
     () => findCredentials('@browserless.io/cli'),
-    /Failed to connect to address/,
+    /zbus error: failed to connect to/,
     'This smoke must run without Secret Service',
   );
 }
